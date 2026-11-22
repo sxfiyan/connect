@@ -1,0 +1,17 @@
+[package]
+name = "connect-clipboard"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+connect-core = { path = "../connect-core" }
+data-encoding = { workspace = true }
+tokio = { workspace = true }
+arboard = { workspace = true }
+blake3 = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

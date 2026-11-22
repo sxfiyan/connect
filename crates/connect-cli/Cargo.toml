@@ -1,0 +1,27 @@
+[package]
+name = "connect"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "connect"
+path = "src/main.rs"
+
+[dependencies]
+connect-core = { path = "../connect-core" }
+connect-clipboard = { path = "../connect-clipboard" }
+connect-transfer = { path = "../connect-transfer" }
+tokio = { workspace = true }
+clap = { workspace = true }
+indicatif = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+dirs = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+arboard = { workspace = true }
+blake3 = { workspace = true }
+data-encoding = { workspace = true }

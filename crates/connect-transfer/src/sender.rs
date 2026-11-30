@@ -50,14 +50,15 @@ impl FileSender {
         Ok((offer, transfer_id))
     }
 
-    pub async fn stream_file<F>(
+    pub async fn stream_file<F, Fut>(
         path: &Path,
         transfer_id: &str,
         start_offset: u64,
         mut on_chunk: F,
     ) -> Result<()>
     where
-        F: FnMut(Message, u64, u64) -> Result<()>,
+        F: FnMut(Message, u64, u64) -> Fut,
+        Fut: std::future::Future<Output = Result<()>>,
     {
         let metadata = tokio::fs::metadata(path).await?;
         let total_size = metadata.len();
@@ -66,6 +67,17 @@ impl FileSender {
         if start_offset > 0 {
             info!("Resuming file transfer from byte offset: {}", start_offset);
             file.seek(SeekFrom::Start(start_offset)).await?;
+        }
+
+        if total_size == 0 && start_offset == 0 {
+            let msg = Message::FileChunk {
+                transfer_id: transfer_id.to_string(),
+                offset: 0,
+                chunk_b64: String::new(),
+                is_last: true,
+            };
+            on_chunk(msg, 0, 0).await?;
+            return Ok(());
         }
 
         let mut current_offset = start_offset;
@@ -86,7 +98,7 @@ impl FileSender {
             };
 
             current_offset += bytes_to_read as u64;
-            on_chunk(msg, current_offset, total_size)?;
+            on_chunk(msg, current_offset, total_size).await?;
         }
 
         Ok(())

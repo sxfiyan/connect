@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use rcgen::{CertificateParams, KeyPair, DistinguishedName, DnType};
 
@@ -58,10 +58,9 @@ impl KnownPeers {
         get_config_dir().join("known_peers.json")
     }
 
-    pub fn load() -> Self {
-        let path = Self::file_path();
+    pub fn load_from(path: &Path) -> Self {
         if path.exists() {
-            if let Ok(data) = fs::read_to_string(&path) {
+            if let Ok(data) = fs::read_to_string(path) {
                 if let Ok(kp) = serde_json::from_str(&data) {
                     return kp;
                 }
@@ -70,11 +69,21 @@ impl KnownPeers {
         Self::default()
     }
 
-    pub fn save(&self) -> Result<()> {
-        let path = Self::file_path();
+    pub fn load() -> Self {
+        Self::load_from(&Self::file_path())
+    }
+
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
         let data = serde_json::to_string_pretty(self)?;
         fs::write(path, data)?;
         Ok(())
+    }
+
+    pub fn save(&self) -> Result<()> {
+        self.save_to(&Self::file_path())
     }
 
     pub fn is_trusted(&self, fingerprint: &str) -> bool {
@@ -88,17 +97,13 @@ impl KnownPeers {
             return Some(entry);
         }
         // Name, hostname, or IP match
-        for entry in self.peers.values() {
-            if entry.name.to_lowercase() == q
+        self.peers.values().find(|entry| {
+            entry.name.to_lowercase() == q
                 || entry.id.to_lowercase() == q
                 || entry.tailscale_hostname.as_ref().map(|h| h.to_lowercase()) == Some(q.clone())
                 || entry.last_seen_ip.as_deref() == Some(query)
                 || entry.tailscale_ip.as_deref() == Some(query)
-            {
-                return Some(entry);
-            }
-        }
-        None
+        })
     }
 
     pub fn update_peer_address(&mut self, fingerprint: &str, ip: &str, is_tailscale: bool) -> Result<()> {
@@ -145,7 +150,10 @@ pub struct Identity {
 
 impl Identity {
     pub fn load_or_generate(device_name: &str) -> Result<Self> {
-        let cfg = get_config_dir();
+        Self::load_or_generate_in(&get_config_dir(), device_name)
+    }
+
+    pub fn load_or_generate_in(cfg: &Path, device_name: &str) -> Result<Self> {
         let cert_path = cfg.join("identity.crt");
         let key_path = cfg.join("identity.key");
 
@@ -190,7 +198,7 @@ impl Identity {
         let cert_der = cert.der().to_vec();
         let fingerprint = compute_fingerprint(&cert_der);
 
-        fs::create_dir_all(&cfg)?;
+        fs::create_dir_all(cfg)?;
         fs::write(&cert_path, &cert_pem)?;
         fs::write(&key_path, &key_pem)?;
         fs::write(cfg.join("identity.der"), &cert_der)?;
@@ -213,5 +221,62 @@ impl Identity {
 
     pub fn pairing_code(&self) -> String {
         compute_sas(&self.cert_der, b"connect-sas-node-code")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uuid::Uuid;
+
+    #[test]
+    fn test_symmetric_sas_computation() {
+        let cert_a = b"peer-alpha-der-certificate-bytes";
+        let cert_b = b"peer-beta-der-certificate-bytes";
+        let cert_c = b"peer-gamma-der-certificate-bytes";
+
+        let sas_ab = compute_sas(cert_a, cert_b);
+        let sas_ba = compute_sas(cert_b, cert_a);
+        assert_eq!(sas_ab, sas_ba);
+        assert_eq!(sas_ab.len(), 6);
+        assert!(sas_ab.chars().all(|c| c.is_ascii_digit()));
+
+        let sas_ac = compute_sas(cert_a, cert_c);
+        assert_ne!(sas_ab, sas_ac);
+    }
+
+    #[test]
+    fn test_known_peers_persistence() {
+        let dir = std::env::temp_dir().join(format!("connect-test-peers-{}", Uuid::new_v4()));
+        let path = dir.join("known_peers.json");
+
+        let fp = compute_fingerprint(b"sample-peer-cert");
+        let mut peers = KnownPeers::default();
+        peers.peers.insert(
+            fp.clone(),
+            PeerEntry {
+                id: "peer-1".to_string(),
+                name: "macbook".to_string(),
+                fingerprint: fp.clone(),
+                cert_der_b64: "c2FtcGxl".to_string(),
+                added_at: 1_700_000_000,
+                last_seen_ip: Some("192.168.1.42".to_string()),
+                tailscale_ip: Some("100.64.0.10".to_string()),
+                tailscale_hostname: Some("macbook.tailnet.ts.net".to_string()),
+            },
+        );
+        peers.save_to(&path).expect("save known peers");
+        assert!(path.exists());
+
+        let loaded = KnownPeers::load_from(&path);
+        assert!(loaded.is_trusted(&fp));
+        assert!(!loaded.is_trusted("00:11:22:33:44:55:66:77"));
+
+        let entry = loaded.find_peer("macbook").expect("find peer by name");
+        assert_eq!(entry.id, "peer-1");
+        assert_eq!(entry.last_seen_ip.as_deref(), Some("192.168.1.42"));
+        assert_eq!(entry.tailscale_ip.as_deref(), Some("100.64.0.10"));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

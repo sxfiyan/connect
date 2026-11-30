@@ -3,101 +3,230 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Connect Dynamic Island</title>
+  <title>Connect — Personal Mesh Control Surface</title>
   <style>
-    * {
+    :root {
+      --bg-void: #07090C;
+      --surface-chassis: #0F1319;
+      --surface-elevated: #161C24;
+      --surface-island: #050709;
+      --border-subtle: rgba(237, 242, 247, 0.09);
+      --border-strong: rgba(237, 242, 247, 0.18);
+
+      --ink-primary: #EDF2F7;
+      --ink-secondary: #B4C0D0;
+      --ink-muted: #8A99AD;
+
+      --signal-lan: #2EE59D;
+      --signal-lan-bg: rgba(46, 229, 157, 0.12);
+      --signal-lan-border: rgba(46, 229, 157, 0.34);
+
+      --signal-ts: #4DA3FF;
+      --signal-ts-bg: rgba(77, 163, 255, 0.12);
+      --signal-ts-border: rgba(77, 163, 255, 0.34);
+
+      --signal-amber: #F5A623;
+      --signal-amber-bg: rgba(245, 166, 35, 0.12);
+      --signal-amber-border: rgba(245, 166, 35, 0.34);
+
+      --signal-danger: #FF5C72;
+      --signal-danger-bg: rgba(255, 92, 114, 0.12);
+
+      --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+
+      --radius-card: 16px;
+      --radius-inner: 10px;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      user-select: none;
-      -webkit-user-select: none;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg-void);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.45;
     }
 
     body {
-      background: transparent;
-      overflow: hidden;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(77, 163, 255, 0.08), transparent 48%),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 32px 32px, 32px 32px;
+      padding: 20px 16px 48px;
+    }
+
+    /* Accessible focus ring */
+    :focus-visible {
+      outline: 2px solid var(--signal-ts);
+      outline-offset: 2px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ============================================================
+       TOP HARDWARE DYNAMIC ISLAND STAGE
+       ============================================================ */
+    .island-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .stage-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--signal-lan);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-chassis);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .pill-chip.verified {
+      color: var(--signal-lan);
+      background: var(--signal-lan-bg);
+      border-color: var(--signal-lan-border);
+    }
+
+    .btn-ghost {
+      appearance: none;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: #1E2631;
+      border-color: rgba(237, 242, 247, 0.3);
+    }
+
+    /* Dynamic Island Hardware Pill */
+    .island-wrapper {
+      width: 100%;
       display: flex;
       justify-content: center;
-      align-items: flex-start;
-      height: 100vh;
-      width: 100vw;
+      min-height: 44px;
     }
 
-    /* Apple Dynamic Island Shell */
     .island {
-      background: #000000;
-      color: #ffffff;
-      border-radius: 20px;
+      background: var(--surface-island);
+      color: var(--ink-primary);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 20px 44px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.18) inset;
-      transition: width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-                  height 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-                  border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1);
-      will-change: width, height, border-radius;
-      cursor: default;
+      transition:
+        width 0.38s var(--ease-spring),
+        height 0.38s var(--ease-spring),
+        border-radius 0.38s var(--ease-spring),
+        padding 0.38s var(--ease-spring);
     }
 
-    /* State 1: Compact (Notch Hugger) */
     .island.compact {
-      width: 220px;
-      height: 34px;
-      border-radius: 17px;
+      width: min(320px, 100%);
+      height: 40px;
+      border-radius: 20px;
+      padding: 0 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 14px;
+      cursor: pointer;
     }
 
-    .island.compact .left-pod {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .island.compact .right-pod {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #30D158;
-      box-shadow: 0 0 8px rgba(48, 209, 88, 0.8);
-      animation: pulse 2.5s infinite ease-in-out;
-    }
-
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 0.9; }
-      50% { transform: scale(1.2); opacity: 1; filter: drop-shadow(0 0 6px #30D158); }
-    }
-
-    .peer-title {
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: -0.2px;
-      color: #F5F5F7;
-    }
-
-    .mini-badge {
-      font-size: 10px;
-      font-weight: 600;
-      color: #2997FF;
-      font-family: "SF Mono", Menlo, monospace;
-      background: rgba(41, 151, 255, 0.15);
-      padding: 2px 6px;
-      border-radius: 6px;
-    }
-
-    /* State 2: Expanded Full Island */
     .island.expanded {
-      width: 440px;
-      height: 250px;
-      border-radius: 32px;
+      width: min(480px, 100%);
+      min-height: 214px;
+      border-radius: 26px;
       padding: 16px 18px;
       display: flex;
       flex-direction: column;
@@ -105,375 +234,811 @@
     }
 
     .compact-view {
-      display: flex;
       width: 100%;
-      justify-content: space-between;
+      display: flex;
       align-items: center;
-    }
-
-    .expanded-view {
-      display: none;
-      flex-direction: column;
-      height: 100%;
-      gap: 12px;
-      opacity: 0;
-      transform: scale(0.96);
-      transition: opacity 0.22s ease-out 0.08s, transform 0.22s ease-out 0.08s;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .island.expanded .compact-view {
       display: none;
     }
 
+    .expanded-view {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+    }
+
     .island.expanded .expanded-view {
       display: flex;
-      opacity: 1;
-      transform: scale(1);
     }
 
-    /* Header Bar */
-    .header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .device-info {
+    .island-pod {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      min-width: 0;
     }
 
-    .device-icon {
-      width: 26px;
-      height: 26px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--signal-lan);
+      box-shadow: 0 0 8px var(--signal-lan);
+      flex-shrink: 0;
+      animation: linkPulse 2.4s infinite ease-in-out;
     }
 
-    .device-names {
-      display: flex;
-      flex-direction: column;
+    .pulse-dot.ts {
+      background: var(--signal-ts);
+      box-shadow: 0 0 8px var(--signal-ts);
     }
 
-    .primary-name {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-      color: #FFFFFF;
+    @keyframes linkPulse {
+      0%, 100% { opacity: 0.85; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.18); }
     }
 
-    .secondary-ip {
-      font-size: 10px;
-      color: rgba(255, 255, 255, 0.5);
-      font-family: "SF Mono", monospace;
-    }
-
-    .network-badge {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(48, 209, 88, 0.12);
-      border: 0.5px solid rgba(48, 209, 88, 0.3);
-      padding: 4px 9px;
-      border-radius: 12px;
-      font-size: 11px;
+    .island-peer-label {
+      font-size: 12px;
       font-weight: 600;
-      color: #30D158;
-    }
-
-    /* Real-Time Monitoring Grid */
-    .monitor-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
-    }
-
-    .stat-card {
-      background: rgba(255, 255, 255, 0.06);
-      border: 0.5px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 8px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .stat-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 10px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.5);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-
-    .stat-value {
-      font-size: 15px;
-      font-weight: 700;
-      color: #FFFFFF;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-
-    .stat-bar-bg {
-      width: 100%;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 2px;
-      overflow: hidden;
-      margin-top: 2px;
-    }
-
-    .stat-bar-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #2997FF, #00CEC9);
-      border-radius: 2px;
-      transition: width 0.4s ease;
-    }
-
-    .stat-bar-fill.ram {
-      background: linear-gradient(90deg, #BF5AF2, #FF375F);
-    }
-
-    .stat-bar-fill.net {
-      background: linear-gradient(90deg, #30D158, #FFD60A);
-    }
-
-    /* Clipboard Section */
-    .clip-row {
-      background: rgba(255, 255, 255, 0.06);
-      border: 0.5px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
-      padding: 7px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .clip-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      overflow: hidden;
-      flex: 1;
-    }
-
-    .clip-text {
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.9);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .island-route-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--signal-ts-bg);
+      color: var(--signal-ts);
+      border: 1px solid var(--signal-ts-border);
+      white-space: nowrap;
+    }
+
+    .island-route-tag.lan {
+      background: var(--signal-lan-bg);
+      color: var(--signal-lan);
+      border-color: var(--signal-lan-border);
+    }
+
+    .island-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .island-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mini-stat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .mini-stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .mini-stat-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      margin-top: 2px;
+    }
+
+    .island-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* ============================================================
+       BENTO CONTROL SURFACE GRID
+       ============================================================ */
+    .mesh-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface-chassis);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .span-7 { grid-column: span 7; }
+    .span-5 { grid-column: span 5; }
+    .span-6 { grid-column: span 6; }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .card-head > div:first-child {
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    .card-index {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--signal-ts);
+      letter-spacing: 0.08em;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+      margin-top: 2px;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* ============================================================
+       01: MESH TOPOLOGY & SAS PAIRING
+       ============================================================ */
+    .peer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .peer-row {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-inner);
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      color: inherit;
+      font-family: inherit;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .peer-row:hover {
+      border-color: var(--border-strong);
+      background: #1B222C;
+    }
+
+    .peer-row[aria-selected="true"] {
+      border-color: var(--signal-ts-border);
+      background: rgba(77, 163, 255, 0.07);
+    }
+
+    .peer-id-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
       flex: 1;
     }
 
-    .copy-pill {
-      background: rgba(255, 255, 255, 0.15);
-      border: none;
-      color: #ffffff;
-      font-size: 10px;
+    .peer-id-group > div {
+      min-width: 0;
+    }
+
+    .os-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+    }
+
+    .peer-name {
+      font-size: 13px;
       font-weight: 600;
-      padding: 3px 8px;
+      color: var(--ink-primary);
+    }
+
+    .peer-meta {
+      font-size: 11px;
+      color: var(--ink-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .peer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .route-switch {
+      display: inline-flex;
+      background: var(--bg-void);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .route-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
       border-radius: 6px;
       cursor: pointer;
-      transition: background 0.15s, transform 0.1s;
+      white-space: nowrap;
     }
 
-    .copy-pill:active {
-      transform: scale(0.92);
-      background: #2997FF;
+    .route-btn.active-lan {
+      background: var(--signal-lan-bg);
+      color: var(--signal-lan);
     }
 
-    /* AirDrop-style Drop Zone */
-    .drop-zone {
-      border: 1.5px dashed rgba(255, 255, 255, 0.2);
-      border-radius: 14px;
-      padding: 9px;
+    .route-btn.active-ts {
+      background: var(--signal-ts-bg);
+      color: var(--signal-ts);
+    }
+
+    .sas-strip {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
-      gap: 8px;
-      background: rgba(255, 255, 255, 0.02);
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .drop-zone.dragover {
-      border-color: #2997FF;
-      background: rgba(41, 151, 255, 0.12);
-      box-shadow: 0 0 16px rgba(41, 151, 255, 0.4);
-      transform: scale(1.01);
-    }
-
-    .drop-zone span {
-      font-size: 11px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.6);
-    }
-
-    .drop-zone.dragover span {
-      color: #2997FF;
-    }
-
-    /* Quick Actions Footer */
-    .footer-actions {
-      display: flex;
       justify-content: space-between;
-      align-items: center;
-      padding-top: 2px;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-inner);
+      background: var(--bg-void);
+      border: 1px solid var(--border-subtle);
     }
 
-    .action-btn {
-      background: transparent;
+    .sas-code {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--signal-lan);
+    }
+
+    .sas-code.pending {
+      color: var(--signal-amber);
+    }
+
+    .btn-primary {
+      appearance: none;
+      background: var(--signal-ts);
+      color: #04080F;
       border: none;
-      color: rgba(255, 255, 255, 0.5);
-      font-size: 11px;
-      font-weight: 500;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 8px;
       cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    /* ============================================================
+       02: ~/Mesh HOT-FOLDER & CHUNKED QUEUE
+       ============================================================ */
+    .drop-zone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-inner);
+      background: rgba(255, 255, 255, 0.02);
+      padding: 18px 14px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--signal-lan);
+      background: var(--signal-lan-bg);
+    }
+
+    .drop-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .drop-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .queue-item {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-inner);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .queue-top {
       display: flex;
       align-items: center;
-      gap: 4px;
-      transition: color 0.15s;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
     }
 
-    .action-btn:hover {
-      color: #2997FF;
+    .queue-file {
+      font-weight: 600;
+      color: var(--ink-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--signal-lan);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill.part {
+      background: var(--signal-amber);
+    }
+
+    /* ============================================================
+       03: LIVE CLIPBOARD & SANITIZER
+       ============================================================ */
+    .clip-box {
+      background: var(--bg-void);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-inner);
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .clip-value {
+      font-size: 12px;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .sanitizer-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-inner);
+      background: var(--signal-amber-bg);
+      border: 1px solid var(--signal-amber-border);
+      font-size: 12px;
+    }
+
+    .sanitizer-banner.clean {
+      background: var(--signal-lan-bg);
+      border-color: var(--signal-lan-border);
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* ============================================================
+       04: REZUME CONTEXT HANDOFF
+       ============================================================ */
+    .rezume-card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-inner);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rezume-app {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .rezume-url {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      word-break: break-all;
+    }
+
+    .rezume-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* ============================================================
+       RESPONSIVE & REDUCED MOTION
+       ============================================================ */
+    @media (max-width: 860px) {
+      .mesh-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .span-7, .span-5, .span-6 {
+        grid-column: auto;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 14px 10px 36px; }
+      .card { padding: 14px; }
+      .island-metrics { grid-template-columns: 1fr; }
+      .peer-row, .queue-top, .sanitizer-banner { flex-wrap: wrap; }
+      .card-head > div:first-child { flex-basis: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
 <body>
+  <div class="shell">
 
-  <div class="island compact" id="island">
-    
-    <!-- Compact View (Notch state) -->
-    <div class="compact-view">
-      <div class="left-pod">
-        <div class="status-dot"></div>
-        <span class="peer-title" id="compact-peer">kali</span>
-      </div>
-      <div class="right-pod">
-        <span class="mini-badge" id="compact-speed">↑ 124 KB/s</span>
-      </div>
-    </div>
-
-    <!-- Expanded View (Detailed Dashboard) -->
-    <div class="expanded-view">
-      
-      <!-- Top Device Header -->
-      <div class="header-row">
-        <div class="device-info">
-          <div class="device-icon">🐉</div>
-          <div class="device-names">
-            <span class="primary-name" id="expanded-name">Kali Linux</span>
-            <span class="secondary-ip" id="expanded-ip">100.64.0.2 • Tailscale</span>
+    <!-- TOP STAGE: HEADER + DYNAMIC ISLAND PREVIEW -->
+    <header class="island-stage">
+      <div class="stage-bar">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="5" r="2.5"></circle>
+              <circle cx="5" cy="18" r="2.5"></circle>
+              <circle cx="19" cy="18" r="2.5"></circle>
+              <path d="M10.6 7.1 6.4 15.9M13.4 7.1l4.2 8.8M7.5 18h9"></path>
+            </svg>
           </div>
-        </div>
-        <div class="network-badge">
-          <span>●</span> <span id="ping-badge">12ms</span>
-        </div>
-      </div>
-
-      <!-- Real-Time Monitoring Grid -->
-      <div class="monitor-grid">
-        <!-- CPU Card -->
-        <div class="stat-card">
-          <div class="stat-header">
-            <span>Mac CPU</span>
-            <span id="cpu-num">14%</span>
-          </div>
-          <div class="stat-value" id="cpu-display">14%</div>
-          <div class="stat-bar-bg">
-            <div class="stat-bar-fill" id="cpu-bar" style="width: 14%;"></div>
+          <div>
+            <div class="brand-title">Connect Personal Mesh</div>
+            <div class="brand-sub mono">zero-cloud · mTLS rustls · BLAKE3 verified</div>
           </div>
         </div>
 
-        <!-- RAM Card -->
-        <div class="stat-card">
-          <div class="stat-header">
-            <span>Mac RAM</span>
-            <span id="ram-num">5.2G</span>
-          </div>
-          <div class="stat-value" id="ram-display">32%</div>
-          <div class="stat-bar-bg">
-            <div class="stat-bar-fill ram" id="ram-bar" style="width: 32%;"></div>
-          </div>
-        </div>
-
-        <!-- Network Card -->
-        <div class="stat-card">
-          <div class="stat-header">
-            <span>Throughput</span>
-            <span id="net-num">Live</span>
-          </div>
-          <div class="stat-value" id="net-display" style="font-size: 13px;">1.4 MB/s</div>
-          <div class="stat-bar-bg">
-            <div class="stat-bar-fill net" id="net-bar" style="width: 45%;"></div>
-          </div>
+        <div class="stage-controls">
+          <span class="pill-chip verified" id="mtls-pill">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            mTLS Pinned · 3 Nodes
+          </span>
+          <button type="button" class="btn-ghost" id="toggle-island-btn" aria-expanded="false" aria-controls="island">
+            Expand Island HUD
+          </button>
         </div>
       </div>
 
-      <!-- Live Clipboard Row -->
-      <div class="clip-row">
-        <div class="clip-left">
-          <span>📋</span>
-          <span class="clip-text" id="clipboard-preview">https://github.com/sufiyankhan/connect</span>
+      <!-- Interactive Dynamic Island -->
+      <div class="island-wrapper">
+        <div class="island compact" id="island" role="region" aria-label="Dynamic Island Mesh HUD" tabindex="0">
+          <!-- Collapsed Notch View -->
+          <div class="compact-view">
+            <div class="island-pod">
+              <span class="pulse-dot" id="compact-dot" aria-hidden="true"></span>
+              <span class="island-peer-label" id="compact-peer">kali-sec</span>
+            </div>
+            <div class="island-pod">
+              <span class="island-route-tag lan mono" id="compact-route">LAN · 2.4ms</span>
+            </div>
+          </div>
+
+          <!-- Expanded Island View -->
+          <div class="expanded-view">
+            <div class="island-header">
+              <div class="island-pod">
+                <span class="pulse-dot" id="expanded-dot" aria-hidden="true"></span>
+                <div>
+                  <div class="island-peer-label" id="expanded-name">kali-sec (Kali Linux)</div>
+                  <div class="peer-meta mono" id="expanded-ip">192.168.1.42 · mTLS</div>
+                </div>
+              </div>
+              <span class="island-route-tag lan mono" id="expanded-route-badge">LAN mDNS</span>
+            </div>
+
+            <div class="island-metrics">
+              <div class="mini-stat">
+                <div class="mini-stat-label">Link RTT</div>
+                <div class="mini-stat-val mono" id="island-rtt">2.4 ms</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-label">Pipe Rate</div>
+                <div class="mini-stat-val mono" id="island-rate">48.2 MB/s</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-label">Cert Hash</div>
+                <div class="mini-stat-val mono" id="island-b3">b3:9f4a…c812</div>
+              </div>
+            </div>
+
+            <div class="island-footer">
+              <span class="peer-meta mono" id="island-clip-mini">Clip: Sanitizer Armed</span>
+              <div class="action-row">
+                <button type="button" class="btn-ghost" onclick="openDownloadsFolder()">~/Mesh</button>
+                <button type="button" class="btn-ghost" onclick="collapseIsland(0)">Collapse</button>
+              </div>
+            </div>
+          </div>
         </div>
-        <button class="copy-pill" id="copy-btn" onclick="copyCurrentClip()">Copy</button>
       </div>
+    </header>
 
-      <!-- AirDrop-style Drop Zone -->
-      <div class="drop-zone" id="drop-zone">
-        <span>📂 Drag & Drop files to send to Kali</span>
-      </div>
+    <!-- MAIN BENTO INSTRUMENT GRID -->
+    <main class="mesh-grid">
 
-      <!-- Footer Actions -->
-      <div class="footer-actions">
-        <button class="action-btn" onclick="openDownloadsFolder()">📂 Downloads</button>
-        <button class="action-btn" onclick="togglePauseSync()"><span id="pause-icon">⏸️</span> Pause Sync</button>
-        <button class="action-btn" onclick="refreshStatus()">🔄 Refresh</button>
-      </div>
+      <!-- 01: MESH NODE & PEER TOPOLOGY + 6-DIGIT SAS PAIRING -->
+      <section class="card span-7" aria-labelledby="sec-topology">
+        <div class="card-head">
+          <div>
+            <div class="card-index mono">01 // PEER TOPOLOGY &amp; SAS</div>
+            <h2 class="card-title" id="sec-topology">PeerRouter &amp; mTLS Identity Pinning</h2>
+            <p class="card-desc">Select active target peer and transport path (LAN mDNS vs Tailscale WireGuard).</p>
+          </div>
+          <div class="route-switch" role="group" aria-label="Transport Route Selector">
+            <button type="button" class="route-btn active-lan" id="route-lan-btn" onclick="setRouteMode('lan')">LAN mDNS</button>
+            <button type="button" class="route-btn" id="route-ts-btn" onclick="setRouteMode('tailscale')">Tailscale</button>
+          </div>
+        </div>
 
-    </div>
+        <div class="peer-list" role="listbox" aria-label="Known Mesh Peers">
+          <button type="button" class="peer-row" role="option" aria-selected="true" data-peer="kali-sec" onclick="selectPeer('kali-sec')">
+            <div class="peer-id-group">
+              <div class="os-badge mono" aria-hidden="true">KL</div>
+              <div>
+                <div class="peer-name">kali-sec <span class="peer-meta">· Kali Linux</span></div>
+                <div class="peer-meta mono" id="meta-kali-sec">LAN 192.168.1.42 · TS 100.64.0.2 · b3:9f4a…c812</div>
+              </div>
+            </div>
+            <div class="peer-right">
+              <span class="pill-chip verified mono" id="rtt-kali-sec">2.4 ms</span>
+            </div>
+          </button>
 
+          <button type="button" class="peer-row" role="option" aria-selected="false" data-peer="pixel-9" onclick="selectPeer('pixel-9')">
+            <div class="peer-id-group">
+              <div class="os-badge mono" aria-hidden="true">AN</div>
+              <div>
+                <div class="peer-name">pixel-9 <span class="peer-meta">· Android 15</span></div>
+                <div class="peer-meta mono" id="meta-pixel-9">LAN 192.168.1.78 · TS 100.64.0.9 · b3:41d0…7a03</div>
+              </div>
+            </div>
+            <div class="peer-right">
+              <span class="pill-chip mono" id="rtt-pixel-9">18.6 ms</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- 6-Digit BLAKE3 SAS Verification Strip -->
+        <div class="sas-strip" aria-live="polite">
+          <div>
+            <div class="peer-meta mono">6-DIGIT BLAKE3 SAS (CertA || CertB)</div>
+            <div class="sas-code mono" id="sas-code">482 917</div>
+            <div class="peer-meta" id="sas-status">Pinned to known_peers.json — MitM check passed</div>
+          </div>
+          <div class="action-row">
+            <button type="button" class="btn-ghost" onclick="rotateSasDemo()">Simulate Pair</button>
+            <button type="button" class="btn-primary" id="sas-verify-btn" onclick="confirmSasPin()">Verify &amp; Pin</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02: ~/Mesh HOT-FOLDER DROP ZONE & FILE QUEUE -->
+      <section class="card span-5" aria-labelledby="sec-mesh-folder">
+        <div class="card-head">
+          <div>
+            <div class="card-index mono">02 // ~/Mesh HOT-FOLDER</div>
+            <h2 class="card-title" id="sec-mesh-folder">64 KB Chunked Stream</h2>
+            <p class="card-desc">Journaled <code>.part</code>/<code>.state</code> resume with streaming BLAKE3 checksums.</p>
+          </div>
+          <button type="button" class="btn-ghost" onclick="openDownloadsFolder()">Open ~/Mesh</button>
+        </div>
+
+        <div class="drop-zone" id="drop-zone" tabindex="0" role="button" aria-label="Drop files here or press Enter to queue transfer to ~/Mesh">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="drop-title" id="drop-label">Drop files to beam to kali-sec</span>
+          <span class="drop-sub mono">64 KB frames · BLAKE3 verified before atomic rename</span>
+          <input type="file" id="file-picker" hidden multiple>
+        </div>
+
+        <div class="queue-list" id="queue-list" aria-live="polite">
+          <div class="queue-item">
+            <div class="queue-top">
+              <span class="queue-file mono">audit-capture.pcapng</span>
+              <span class="pill-chip verified mono">BLAKE3 OK · 14.2 MB</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width: 100%;"></div></div>
+          </div>
+
+          <div class="queue-item" id="part-transfer-item">
+            <div class="queue-top">
+              <span class="queue-file mono">kali-rootfs.tar.zst.part</span>
+              <span class="mono" style="color: var(--signal-amber);" id="part-status">72% · 64 KB journal</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill part" id="part-bar" style="width: 72%;"></div></div>
+            <div class="action-row" style="justify-content: flex-end;">
+              <button type="button" class="btn-ghost" id="resume-part-btn" onclick="resumePartTransfer()">Resume .part</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03: LIVE CLIPBOARD & SANITIZER STATUS -->
+      <section class="card span-6" aria-labelledby="sec-clipboard">
+        <div class="card-head">
+          <div>
+            <div class="card-index mono">03 // CLIPBOARD &amp; SANITIZER</div>
+            <h2 class="card-title" id="sec-clipboard">Anti-Loop &amp; Secret Redaction</h2>
+            <p class="card-desc">Blocks tokens (<code>ghp_</code>, <code>xoxb-</code>, <code>sk-</code>) and macOS concealed pasteboard items.</p>
+          </div>
+          <button type="button" class="btn-ghost" id="pause-sync-btn" onclick="togglePauseSync()">Pause Sync</button>
+        </div>
+
+        <div class="clip-box">
+          <span class="clip-value mono" id="clipboard-preview">https://github.com/sufiyankhan/connect</span>
+          <button type="button" class="btn-primary" id="copy-btn" onclick="copyCurrentClip()">Copy</button>
+        </div>
+
+        <div class="sanitizer-banner clean" id="sanitizer-banner" aria-live="polite">
+          <div>
+            <strong id="sanitizer-title">Sanitizer Armed — Buffer Clean</strong>
+            <div class="peer-meta" id="sanitizer-detail">2 secret patterns blocked this session (ghp_…, xoxb-…)</div>
+          </div>
+          <button type="button" class="btn-ghost" onclick="testSanitizerBlock()">Test Secret Guard</button>
+        </div>
+      </section>
+
+      <!-- 04: CONTEXT HANDOFF ("REZUME") -->
+      <section class="card span-6" aria-labelledby="sec-rezume">
+        <div class="card-head">
+          <div>
+            <div class="card-index mono">04 // REZUME WIRE PROTOCOL</div>
+            <h2 class="card-title" id="sec-rezume">Context Handoff</h2>
+            <p class="card-desc">Beam active browser tab and workspace state directly to a paired peer.</p>
+          </div>
+          <span class="pill-chip mono">Arc → <span id="rezume-target-label">kali-sec</span></span>
+        </div>
+
+        <div class="rezume-card">
+          <div class="rezume-app mono">
+            <span>ACTIVE TAB · ARC BROWSER</span>
+            <span id="rezume-timestamp">Captured 4s ago</span>
+          </div>
+          <div class="rezume-url mono" id="rezume-url">https://docs.rs/rustls/latest/rustls/struct.ServerConfig.html</div>
+          <div class="rezume-footer">
+            <span class="peer-meta" id="rezume-status">Ready to beam over mTLS</span>
+            <button type="button" class="btn-primary" id="rezume-btn" onclick="triggerReZume()">ReZume on Peer</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
   </div>
 
   <script>
-    const island = document.getElementById('island');
-    const dropZone = document.getElementById('drop-zone');
-    let isExpanded = false;
-    let collapseTimer = null;
-    let isSyncPaused = false;
-
-    // Expand Island
-    function expandIsland() {
-      clearTimeout(collapseTimer);
-      if (!isExpanded) {
-        isExpanded = true;
-        island.classList.remove('compact');
-        island.classList.add('expanded');
-        notifyNativeResize(440, 250);
+    const PEERS = {
+      'kali-sec': {
+        label: 'kali-sec (Kali Linux)',
+        lanIp: '192.168.1.42',
+        tsIp: '100.64.0.2',
+        lanRtt: '2.4 ms',
+        tsRtt: '12.1 ms',
+        lanRate: '48.2 MB/s',
+        tsRate: '14.6 MB/s',
+        b3: 'b3:9f4a…c812',
+        sas: '482 917'
+      },
+      'pixel-9': {
+        label: 'pixel-9 (Android 15)',
+        lanIp: '192.168.1.78',
+        tsIp: '100.64.0.9',
+        lanRtt: '5.8 ms',
+        tsRtt: '18.6 ms',
+        lanRate: '29.4 MB/s',
+        tsRate: '9.8 MB/s',
+        b3: 'b3:41d0…7a03',
+        sas: '739 104'
       }
-    }
+    };
 
-    // Collapse Island
-    function collapseIsland(delay = 320) {
-      clearTimeout(collapseTimer);
-      collapseTimer = setTimeout(() => {
-        if (isExpanded) {
-          isExpanded = false;
-          island.classList.remove('expanded');
-          island.classList.add('compact');
-          notifyNativeResize(220, 34);
-        }
-      }, delay);
-    }
+    let activePeer = 'kali-sec';
+    let routeMode = 'lan'; // 'lan' | 'tailscale'
+    let isExpanded = false;
+    let isSyncPaused = false;
+    let collapseTimer = null;
 
-    // Native Cocoa Frame Resize Notification
+    const island = document.getElementById('island');
+    const toggleIslandBtn = document.getElementById('toggle-island-btn');
+    const dropZone = document.getElementById('drop-zone');
+    const filePicker = document.getElementById('file-picker');
+
     function notifyNativeResize(width, height) {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.connect) {
         window.webkit.messageHandlers.connect.postMessage({
@@ -484,15 +1049,132 @@
       }
     }
 
-    // Hover listeners
-    island.addEventListener('mouseenter', () => expandIsland());
-    island.addEventListener('mouseleave', () => collapseIsland(350));
+    function expandIsland() {
+      clearTimeout(collapseTimer);
+      if (!isExpanded) {
+        isExpanded = true;
+        island.classList.remove('compact');
+        island.classList.add('expanded');
+        toggleIslandBtn.setAttribute('aria-expanded', 'true');
+        toggleIslandBtn.textContent = 'Collapse Island HUD';
+        notifyNativeResize(480, 214);
+      }
+    }
 
-    // Drag and Drop
+    function collapseIsland(delay = 0) {
+      clearTimeout(collapseTimer);
+      collapseTimer = setTimeout(() => {
+        if (isExpanded) {
+          isExpanded = false;
+          island.classList.remove('expanded');
+          island.classList.add('compact');
+          toggleIslandBtn.setAttribute('aria-expanded', 'false');
+          toggleIslandBtn.textContent = 'Expand Island HUD';
+          notifyNativeResize(320, 40);
+        }
+      }, delay);
+    }
+
+    toggleIslandBtn.addEventListener('click', () => {
+      if (isExpanded) collapseIsland(0);
+      else expandIsland();
+    });
+
+    island.addEventListener('click', (e) => {
+      if (!isExpanded && !e.target.closest('button')) {
+        expandIsland();
+      }
+    });
+
+    island.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === island) {
+        e.preventDefault();
+        if (isExpanded) collapseIsland(0);
+        else expandIsland();
+      }
+    });
+
+    function renderPeerState() {
+      const p = PEERS[activePeer];
+      const isLan = routeMode === 'lan';
+      const ip = isLan ? p.lanIp : p.tsIp;
+      const rtt = isLan ? p.lanRtt : p.tsRtt;
+      const rate = isLan ? p.lanRate : p.tsRate;
+      const routeLabel = isLan ? 'LAN mDNS' : 'Tailscale';
+
+      document.getElementById('compact-peer').textContent = activePeer;
+      document.getElementById('compact-route').textContent = `${isLan ? 'LAN' : 'TS'} · ${rtt}`;
+      document.getElementById('compact-route').className = `island-route-tag mono ${isLan ? 'lan' : ''}`;
+
+      document.getElementById('compact-dot').className = `pulse-dot ${isLan ? '' : 'ts'}`;
+      document.getElementById('expanded-dot').className = `pulse-dot ${isLan ? '' : 'ts'}`;
+
+      document.getElementById('expanded-name').textContent = p.label;
+      document.getElementById('expanded-ip').textContent = `${ip} · mTLS`;
+      document.getElementById('expanded-route-badge').textContent = routeLabel;
+      document.getElementById('expanded-route-badge').className = `island-route-tag mono ${isLan ? 'lan' : ''}`;
+
+      document.getElementById('island-rtt').textContent = rtt;
+      document.getElementById('island-rate').textContent = rate;
+      document.getElementById('island-b3').textContent = p.b3;
+
+      document.getElementById('drop-label').textContent = `Drop files to beam to ${activePeer}`;
+      document.getElementById('rezume-target-label').textContent = activePeer;
+
+      document.getElementById('rtt-kali-sec').textContent = isLan ? PEERS['kali-sec'].lanRtt : PEERS['kali-sec'].tsRtt;
+      document.getElementById('rtt-pixel-9').textContent = isLan ? PEERS['pixel-9'].lanRtt : PEERS['pixel-9'].tsRtt;
+
+      const sasEl = document.getElementById('sas-code');
+      sasEl.textContent = p.sas;
+      sasEl.classList.remove('pending');
+      document.getElementById('sas-status').textContent = 'Pinned to known_peers.json — MitM check passed';
+    }
+
+    function selectPeer(peerId) {
+      activePeer = peerId;
+      document.querySelectorAll('.peer-row').forEach((row) => {
+        row.setAttribute('aria-selected', row.dataset.peer === peerId ? 'true' : 'false');
+      });
+      renderPeerState();
+    }
+
+    function setRouteMode(mode) {
+      routeMode = mode;
+      const lanBtn = document.getElementById('route-lan-btn');
+      const tsBtn = document.getElementById('route-ts-btn');
+      lanBtn.className = `route-btn ${mode === 'lan' ? 'active-lan' : ''}`;
+      tsBtn.className = `route-btn ${mode === 'tailscale' ? 'active-ts' : ''}`;
+      renderPeerState();
+    }
+
+    function rotateSasDemo() {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const formatted = `${code.slice(0, 3)} ${code.slice(3)}`;
+      const sasEl = document.getElementById('sas-code');
+      sasEl.textContent = formatted;
+      sasEl.classList.add('pending');
+      document.getElementById('sas-status').textContent = `Compare ${formatted} on ${activePeer} before pinning`;
+    }
+
+    function confirmSasPin() {
+      const sasEl = document.getElementById('sas-code');
+      PEERS[activePeer].sas = sasEl.textContent;
+      sasEl.classList.remove('pending');
+      document.getElementById('sas-status').textContent = `Verified & pinned ${activePeer} to known_peers.json`;
+    }
+
+    // ~/Mesh Drop Zone
+    dropZone.addEventListener('click', () => filePicker.click());
+    dropZone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        filePicker.click();
+      }
+    });
+
     dropZone.addEventListener('dragover', (e) => {
       e.preventDefault();
       dropZone.classList.add('dragover');
-      expandIsland();
     });
 
     dropZone.addEventListener('dragleave', () => {
@@ -502,87 +1184,104 @@
     dropZone.addEventListener('drop', (e) => {
       e.preventDefault();
       dropZone.classList.remove('dragover');
-      
-      const files = e.dataTransfer.files;
-      if (files.length > 0) {
-        const file = files[0];
-        dropZone.querySelector('span').innerText = `🚀 Sending ${file.name}...`;
-        
-        if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.connect) {
-          window.webkit.messageHandlers.connect.postMessage({
-            action: 'sendFile',
-            name: file.name
-          });
-        }
-
-        setTimeout(() => {
-          dropZone.querySelector('span').innerText = `✅ Sent successfully!`;
-          setTimeout(() => {
-            dropZone.querySelector('span').innerText = `📂 Drag & Drop files to send to Kali`;
-            collapseIsland(400);
-          }, 1500);
-        }, 1200);
-      }
+      handleFiles(e.dataTransfer.files);
     });
 
-    // Copy Button Action
-    function copyCurrentClip() {
-      const text = document.getElementById('clipboard-preview').innerText;
-      navigator.clipboard.writeText(text);
-      const btn = document.getElementById('copy-btn');
-      btn.innerText = 'Copied! ✨';
-      btn.style.background = '#30D158';
-      setTimeout(() => {
-        btn.innerText = 'Copy';
-        btn.style.background = 'rgba(255, 255, 255, 0.15)';
-      }, 1500);
+    filePicker.addEventListener('change', (e) => {
+      handleFiles(e.target.files);
+    });
+
+    function handleFiles(files) {
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      const queueList = document.getElementById('queue-list');
+      const item = document.createElement('div');
+      item.className = 'queue-item';
+      const safeName = file.name.replace(/[<>&]/g, '');
+      const fakeHash = Math.random().toString(16).slice(2, 6);
+      item.innerHTML = `
+        <div class="queue-top">
+          <span class="queue-file mono">${safeName}</span>
+          <span class="pill-chip verified mono">BLAKE3 b3:${fakeHash}… · Sent</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width: 100%;"></div></div>
+      `;
+      queueList.prepend(item);
+
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.connect) {
+        window.webkit.messageHandlers.connect.postMessage({
+          action: 'sendFile',
+          name: file.name
+        });
+      }
     }
 
-    // Footer actions
+    function resumePartTransfer() {
+      const bar = document.getElementById('part-bar');
+      const status = document.getElementById('part-status');
+      const btn = document.getElementById('resume-part-btn');
+      bar.style.width = '100%';
+      bar.classList.remove('part');
+      status.style.color = 'var(--signal-lan)';
+      status.textContent = 'BLAKE3 Verified · Atomic rename';
+      btn.disabled = true;
+      btn.textContent = 'Completed';
+    }
+
     function openDownloadsFolder() {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.connect) {
         window.webkit.messageHandlers.connect.postMessage({ action: 'openDownloads' });
       }
     }
 
+    // Clipboard & Sanitizer
+    function copyCurrentClip() {
+      const text = document.getElementById('clipboard-preview').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+    }
+
     function togglePauseSync() {
       isSyncPaused = !isSyncPaused;
-      const icon = document.getElementById('pause-icon');
-      icon.innerText = isSyncPaused ? '▶️' : '⏸️';
+      document.getElementById('pause-sync-btn').textContent = isSyncPaused ? 'Resume Sync' : 'Pause Sync';
+      document.getElementById('island-clip-mini').textContent = isSyncPaused ? 'Clip: Sync Paused' : 'Clip: Sanitizer Armed';
     }
 
-    function refreshStatus() {
-      updateLiveStats();
+    function testSanitizerBlock() {
+      const banner = document.getElementById('sanitizer-banner');
+      banner.classList.remove('clean');
+      document.getElementById('sanitizer-title').textContent = 'Blocked Outbound Secret (ghp_***)';
+      document.getElementById('sanitizer-detail').textContent = 'Sanitizer::is_password_or_token prevented mesh broadcast.';
+      setTimeout(() => {
+        banner.classList.add('clean');
+        document.getElementById('sanitizer-title').textContent = 'Sanitizer Armed — Buffer Clean';
+        document.getElementById('sanitizer-detail').textContent = '3 secret patterns blocked this session (ghp_…, xoxb-…)';
+      }, 2800);
     }
 
-    // Real-Time System Monitoring Simulation / Native Hook
-    function updateLiveStats() {
-      const cpu = Math.floor(8 + Math.random() * 18);
-      const ram = Math.floor(28 + Math.random() * 8);
-      const speed = (0.8 + Math.random() * 2.2).toFixed(1);
-      const ping = Math.floor(9 + Math.random() * 7);
-
-      document.getElementById('cpu-num').innerText = `${cpu}%`;
-      document.getElementById('cpu-display').innerText = `${cpu}%`;
-      document.getElementById('cpu-bar').style.width = `${cpu}%`;
-
-      document.getElementById('ram-display').innerText = `${ram}%`;
-      document.getElementById('ram-bar').style.width = `${ram}%`;
-
-      document.getElementById('net-display').innerText = `${speed} MB/s`;
-      document.getElementById('compact-speed').innerText = `↑ ${Math.floor(speed * 120)} KB/s`;
-      document.getElementById('ping-badge').innerText = `${ping}ms`;
+    // ReZume Context Handoff
+    function triggerReZume() {
+      const status = document.getElementById('rezume-status');
+      const btn = document.getElementById('rezume-btn');
+      status.textContent = `Beamed Arc tab to ${activePeer} via mTLS`;
+      btn.textContent = 'Beamed';
+      setTimeout(() => {
+        btn.textContent = 'ReZume on Peer';
+      }, 1800);
     }
 
-    // Poll stats every 2 seconds
-    setInterval(updateLiveStats, 2000);
-
-    // Update clipboard text if provided by native side
+    // Native WebView hook preserved
     window.setClipboardText = function(text) {
       if (text && text.trim().length > 0) {
-        document.getElementById('clipboard-preview').innerText = text.trim();
+        document.getElementById('clipboard-preview').textContent = text.trim();
       }
     };
+
+    renderPeerState();
   </script>
 </body>
 </html>

@@ -8,7 +8,7 @@ use indicatif::{ProgressBar, ProgressStyle};
 use tracing_subscriber::EnvFilter;
 
 use connect_core::config::{ensure_dirs, get_mesh_dir, DeviceIdentity, DEFAULT_PORT};
-use connect_core::crypto::{compute_sas, Identity, KnownPeers, PeerEntry};
+use connect_core::crypto::{compute_fingerprint, compute_sas, Identity, KnownPeers, PeerEntry};
 use connect_core::discovery::{PeerRouter, TailscaleDiscovery};
 use connect_core::handoff::HandoffEngine;
 use connect_core::mesh_sync::MeshSyncEngine;
@@ -29,7 +29,11 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Start the background mesh daemon
-    Daemon,
+    Daemon {
+        /// Automatically approve incoming pairing requests without interactive prompt
+        #[arg(long)]
+        auto_approve: bool,
+    },
 
     /// Show current status, identity, and discovered peers
     Status,
@@ -135,8 +139,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Daemon => {
-            daemon::run_daemon().await?;
+        Commands::Daemon { auto_approve } => {
+            daemon::run_daemon(auto_approve).await?;
         }
 
         Commands::Status => {
@@ -208,12 +212,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let res = stream.recv_msg().await?;
             if let Message::PairResponse { approved, device_id, device_name, cert_der_b64 } = res {
                 if approved {
+                    let der = daemon::validate_der_cert(&cert_der_b64)
+                        .map_err(|e| format!("Invalid peer certificate in PairResponse: {}", e))?;
+                    let fingerprint = compute_fingerprint(&der);
                     let mut known = KnownPeers::load();
                     let is_ts = route.route_type.contains("Tailscale");
                     let entry = PeerEntry {
                         id: device_id,
                         name: device_name.clone(),
-                        fingerprint: cert_der_b64.clone(),
+                        fingerprint: fingerprint.clone(),
                         cert_der_b64,
                         added_at: std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)?
@@ -223,7 +230,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                         tailscale_hostname: if is_ts { Some(target.clone()) } else { None },
                     };
                     known.add_peer(entry)?;
-                    println!("✅ Pairing successful with '{}'!", device_name);
+                    println!("✅ Pairing successful with '{}' (fp: {})!", device_name, fingerprint);
                 } else {
                     println!("❌ Pairing was rejected by remote peer.");
                 }

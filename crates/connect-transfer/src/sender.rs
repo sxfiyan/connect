@@ -14,17 +14,24 @@ pub struct FileSender;
 impl FileSender {
     pub async fn prepare_offer(path: &Path) -> Result<(Message, String)> {
         if !path.exists() {
-            return Err(ConnectError::Transfer(format!("File does not exist: {:?}", path)));
+            return Err(ConnectError::Transfer(format!(
+                "File does not exist: {:?}",
+                path
+            )));
         }
 
         let metadata = tokio::fs::metadata(path).await?;
         let total_size = metadata.len();
-        let filename = path.file_name()
+        let filename = path
+            .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("unnamed_file")
             .to_string();
 
-        info!("Computing BLAKE3 checksum for {:?} ({} bytes)...", path, total_size);
+        info!(
+            "Computing BLAKE3 checksum for {:?} ({} bytes)...",
+            path, total_size
+        );
         let mut file = File::open(path).await?;
         let mut hasher = blake3::Hasher::new();
         let mut buffer = vec![0u8; 128 * 1024];
@@ -84,7 +91,8 @@ impl FileSender {
         let mut buffer = vec![0u8; CHUNK_SIZE];
 
         while current_offset < total_size {
-            let bytes_to_read = std::cmp::min(CHUNK_SIZE as u64, total_size - current_offset) as usize;
+            let bytes_to_read =
+                std::cmp::min(CHUNK_SIZE as u64, total_size - current_offset) as usize;
             file.read_exact(&mut buffer[..bytes_to_read]).await?;
 
             let chunk_data = &buffer[..bytes_to_read];

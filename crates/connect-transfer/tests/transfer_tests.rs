@@ -19,13 +19,8 @@ impl TempDir {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "{}_{}_{}_{}",
-            prefix,
-            std::process::id(),
-            ts,
-            seq
-        ));
+        let path =
+            std::env::temp_dir().join(format!("{}_{}_{}_{}", prefix, std::process::id(), ts, seq));
         fs::create_dir_all(&path).unwrap();
         Self { path }
     }
@@ -117,7 +112,9 @@ async fn test_interrupted_part_state_resume() {
     let src_dir = TempDir::new("resume_src");
     let dst_dir = TempDir::new("resume_dst");
 
-    let data: Vec<u8> = (0..(3 * CHUNK_SIZE + 512)).map(|i| (i % 199) as u8).collect();
+    let data: Vec<u8> = (0..(3 * CHUNK_SIZE + 512))
+        .map(|i| (i % 199) as u8)
+        .collect();
     let src_file = src_dir.path.join("video.mp4");
     fs::write(&src_file, &data).unwrap();
 

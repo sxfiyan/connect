@@ -1,12 +1,12 @@
+use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::fs;
 use std::future::Future;
 use std::io::Read as _;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use std::{fs};
-use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
-use serde::{Deserialize, Serialize};
 use tokio::fs::{self as async_fs, File, OpenOptions};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
 use tokio::sync::{mpsc, Mutex};
@@ -25,10 +25,14 @@ pub const MESH_MAX_SINGLE_FRAME_BYTES: usize = 8 * 1024 * 1024;
 /// leading slashes, null bytes, or symlink escapes.
 pub fn sanitize_mesh_path(mesh_dir: &Path, rel_path: &str) -> Result<PathBuf> {
     if rel_path.is_empty() {
-        return Err(ConnectError::Transfer("Relative path cannot be empty".into()));
+        return Err(ConnectError::Transfer(
+            "Relative path cannot be empty".into(),
+        ));
     }
     if rel_path.contains('\0') {
-        return Err(ConnectError::Transfer("Relative path contains null byte".into()));
+        return Err(ConnectError::Transfer(
+            "Relative path contains null byte".into(),
+        ));
     }
     if rel_path.starts_with('/') || rel_path.starts_with('\\') {
         return Err(ConnectError::Transfer(format!(
@@ -84,7 +88,7 @@ pub fn sanitize_mesh_path(mesh_dir: &Path, rel_path: &str) -> Result<PathBuf> {
 
 fn encode_base64(input: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
         let b0 = chunk[0] as u32;
         let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
@@ -92,8 +96,16 @@ fn encode_base64(input: &[u8]) -> String {
         let n = (b0 << 16) | (b1 << 8) | b2;
         out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
         out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
-        out.push(if chunk.len() > 1 { TABLE[((n >> 6) & 0x3F) as usize] as char } else { '=' });
-        out.push(if chunk.len() > 2 { TABLE[(n & 0x3F) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            TABLE[((n >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(n & 0x3F) as usize] as char
+        } else {
+            '='
+        });
     }
     out
 }
@@ -171,6 +183,12 @@ pub struct MeshSyncEngine {
     manifest: Arc<Mutex<MeshManifest>>,
 }
 
+impl Default for MeshSyncEngine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl MeshSyncEngine {
     pub fn new() -> Self {
         let mesh_dir = get_mesh_dir();
@@ -221,7 +239,8 @@ impl MeshSyncEngine {
             let mut need_hash = true;
 
             if let Some(existing) = manifest.files.get(rel_path) {
-                if !existing.is_deleted && existing.size == *size && existing.modified_ms == *mtime {
+                if !existing.is_deleted && existing.size == *size && existing.modified_ms == *mtime
+                {
                     need_hash = false;
                 }
             }
@@ -246,7 +265,10 @@ impl MeshSyncEngine {
         for (rel_path, entry) in manifest.files.iter_mut() {
             if !entry.is_deleted && !seen_paths.contains_key(rel_path) {
                 entry.is_deleted = true;
-                entry.modified_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+                entry.modified_ms = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_millis() as u64;
                 updated.push(entry.clone());
                 info!("🗑️ Mesh hot-folder marked deleted: {}", rel_path);
             }
@@ -274,12 +296,14 @@ impl MeshSyncEngine {
                 self.walk_dir(&path, seen)?;
             } else if path.is_file() {
                 if let Ok(meta) = path.metadata() {
-                    let rel_path = path.strip_prefix(&self.mesh_dir)
+                    let rel_path = path
+                        .strip_prefix(&self.mesh_dir)
                         .map_err(|e| ConnectError::Other(e.to_string()))?
                         .to_string_lossy()
                         .to_string();
 
-                    let mtime = meta.modified()
+                    let mtime = meta
+                        .modified()
                         .unwrap_or(SystemTime::now())
                         .duration_since(UNIX_EPOCH)
                         .unwrap_or_default()
@@ -293,7 +317,10 @@ impl MeshSyncEngine {
     }
 
     /// Compare remote manifest against local manifest and return entries we need to pull
-    pub async fn compute_needed_files(&self, remote_files: &[MeshManifestEntry]) -> Vec<MeshManifestEntry> {
+    pub async fn compute_needed_files(
+        &self,
+        remote_files: &[MeshManifestEntry],
+    ) -> Vec<MeshManifestEntry> {
         let manifest = self.manifest.lock().await;
         let mut needed = Vec::new();
 
@@ -301,7 +328,10 @@ impl MeshSyncEngine {
             let local_path = match sanitize_mesh_path(&self.mesh_dir, &r_entry.relative_path) {
                 Ok(p) => p,
                 Err(e) => {
-                    warn!("Ignoring unsafe remote mesh path '{}': {}", r_entry.relative_path, e);
+                    warn!(
+                        "Ignoring unsafe remote mesh path '{}': {}",
+                        r_entry.relative_path, e
+                    );
                     continue;
                 }
             };
@@ -316,7 +346,9 @@ impl MeshSyncEngine {
 
             match manifest.files.get(&r_entry.relative_path) {
                 Some(l_entry) => {
-                    if l_entry.blake3_hash != r_entry.blake3_hash && r_entry.modified_ms > l_entry.modified_ms {
+                    if l_entry.blake3_hash != r_entry.blake3_hash
+                        && r_entry.modified_ms > l_entry.modified_ms
+                    {
                         needed.push(r_entry.clone());
                     }
                 }
@@ -332,18 +364,29 @@ impl MeshSyncEngine {
         if target_path.exists() {
             if let Ok(existing_hash) = stream_blake3_hash_sync(target_path) {
                 if existing_hash != remote_hash {
-                    let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+                    let ts = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .unwrap()
+                        .as_secs();
                     let conflict_name = format!("{}.conflict.{}.old", rel_path, ts);
                     let conflict_path = self.mesh_dir.join(&conflict_name);
                     let _ = fs::rename(target_path, conflict_path);
-                    warn!("⚠️ Mesh conflict detected on {}. Saved backup copy.", rel_path);
+                    warn!(
+                        "⚠️ Mesh conflict detected on {}. Saved backup copy.",
+                        rel_path
+                    );
                 }
             }
         }
     }
 
     /// Write incoming synced file with automatic conflict preservation
-    pub async fn save_synced_file(&self, rel_path: &str, content: &[u8], remote_hash: &str) -> Result<()> {
+    pub async fn save_synced_file(
+        &self,
+        rel_path: &str,
+        content: &[u8],
+        remote_hash: &str,
+    ) -> Result<()> {
         let target_path = sanitize_mesh_path(&self.mesh_dir, rel_path)?;
 
         // Ensure parent directories exist
@@ -359,14 +402,20 @@ impl MeshSyncEngine {
 
         // Update manifest
         let mut manifest = self.manifest.lock().await;
-        let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
-        manifest.files.insert(rel_path.to_string(), MeshManifestEntry {
-            relative_path: rel_path.to_string(),
-            size: content.len() as u64,
-            blake3_hash: remote_hash.to_string(),
-            modified_ms: now_ms,
-            is_deleted: false,
-        });
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        manifest.files.insert(
+            rel_path.to_string(),
+            MeshManifestEntry {
+                relative_path: rel_path.to_string(),
+                size: content.len() as u64,
+                blake3_hash: remote_hash.to_string(),
+                modified_ms: now_ms,
+                is_deleted: false,
+            },
+        );
         manifest.save_to(&self.manifest_path)?;
 
         Ok(())
@@ -407,7 +456,8 @@ impl MeshSyncEngine {
         let mut buffer = vec![0u8; MESH_CHUNK_SIZE];
 
         while current_offset < total_size {
-            let bytes_to_read = std::cmp::min(MESH_CHUNK_SIZE as u64, total_size - current_offset) as usize;
+            let bytes_to_read =
+                std::cmp::min(MESH_CHUNK_SIZE as u64, total_size - current_offset) as usize;
             file.read_exact(&mut buffer[..bytes_to_read]).await?;
 
             let chunk = &buffer[..bytes_to_read];
@@ -456,6 +506,7 @@ impl MeshSyncEngine {
         let mut file = OpenOptions::new()
             .create(true)
             .write(true)
+            .truncate(false)
             .open(&part_path)
             .await?;
         file.seek(SeekFrom::Start(offset)).await?;
@@ -486,7 +537,10 @@ impl MeshSyncEngine {
         info!("✅ Mesh chunked file saved: {:?}", target_path);
 
         let mut manifest = self.manifest.lock().await;
-        let now_ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64;
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
         manifest.files.insert(
             rel_path.to_string(),
             MeshManifestEntry {
@@ -503,10 +557,7 @@ impl MeshSyncEngine {
     }
 
     /// Starts a background file watcher on ~/Mesh that notifies an outbound channel
-    pub fn start_watcher(
-        self: Arc<Self>,
-        notify_tx: mpsc::Sender<()>,
-    ) -> Result<()> {
+    pub fn start_watcher(self: Arc<Self>, notify_tx: mpsc::Sender<()>) -> Result<()> {
         let watch_dir = self.mesh_dir.clone();
 
         tokio::task::spawn_blocking(move || {
@@ -534,7 +585,7 @@ impl MeshSyncEngine {
                 match event_res {
                     Ok(Event { .. }) => {
                         // Debounce by draining queued events
-                        while let Ok(_) = rx.recv_timeout(Duration::from_millis(300)) {}
+                        while rx.recv_timeout(Duration::from_millis(300)).is_ok() {}
                         let _ = notify_tx.blocking_send(());
                     }
                     Err(e) => {
@@ -566,7 +617,13 @@ mod tests {
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_nanos();
-            let path = std::env::temp_dir().join(format!("{}_{}_{}_{}", prefix, std::process::id(), ts, id));
+            let path = std::env::temp_dir().join(format!(
+                "{}_{}_{}_{}",
+                prefix,
+                std::process::id(),
+                ts,
+                id
+            ));
             fs::create_dir_all(&path).unwrap();
             Self { path }
         }

@@ -1,10 +1,10 @@
 mod daemon;
 mod service;
 
-use std::path::PathBuf;
-use std::time::Duration;
 use clap::{Parser, Subcommand};
 use indicatif::{ProgressBar, ProgressStyle};
+use std::path::PathBuf;
+use std::time::Duration;
 use tracing_subscriber::EnvFilter;
 
 use connect_core::config::{ensure_dirs, get_mesh_dir, DeviceIdentity, DEFAULT_PORT};
@@ -94,10 +94,7 @@ enum ClipCommands {
     /// Show current local clipboard contents
     Show,
     /// Send a text snippet directly to a peer (auto-routes via LAN or Tailscale)
-    Send {
-        text: String,
-        target: String,
-    },
+    Send { text: String, target: String },
 }
 
 #[derive(Subcommand)]
@@ -166,7 +163,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
             println!("\n📋 Trusted Peers ({}):", known.peers.len());
             if known.peers.is_empty() {
-                println!("  (No devices paired yet. Run `connect pair <target>` to link a machine)");
+                println!(
+                    "  (No devices paired yet. Run `connect pair <target>` to link a machine)"
+                );
             } else {
                 for (fp, p) in &known.peers {
                     let ts_info = p.tailscale_ip.as_deref().unwrap_or("no tailscale ip");
@@ -191,7 +190,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let known = KnownPeers::load();
 
             println!("Probing best route to '{}'...", target);
-            let (socket, route) = PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000)).await?;
+            let (socket, route) =
+                PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000)).await?;
             println!("🔗 Connected via {} ({})", route.route_type, route.addr);
 
             let mut stream = FramedStream::new(socket);
@@ -210,7 +210,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             stream.send_msg(&req).await?;
 
             let res = stream.recv_msg().await?;
-            if let Message::PairResponse { approved, device_id, device_name, cert_der_b64 } = res {
+            if let Message::PairResponse {
+                approved,
+                device_id,
+                device_name,
+                cert_der_b64,
+            } = res
+            {
                 if approved {
                     let der = daemon::validate_der_cert(&cert_der_b64)
                         .map_err(|e| format!("Invalid peer certificate in PairResponse: {}", e))?;
@@ -225,12 +231,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                         added_at: std::time::SystemTime::now()
                             .duration_since(std::time::UNIX_EPOCH)?
                             .as_secs(),
-                        last_seen_ip: if !is_ts { Some(route.addr.clone()) } else { None },
-                        tailscale_ip: if is_ts { Some(route.addr.clone()) } else { None },
+                        last_seen_ip: if !is_ts {
+                            Some(route.addr.clone())
+                        } else {
+                            None
+                        },
+                        tailscale_ip: if is_ts {
+                            Some(route.addr.clone())
+                        } else {
+                            None
+                        },
                         tailscale_hostname: if is_ts { Some(target.clone()) } else { None },
                     };
                     known.add_peer(entry)?;
-                    println!("✅ Pairing successful with '{}' (fp: {})!", device_name, fingerprint);
+                    println!(
+                        "✅ Pairing successful with '{}' (fp: {})!",
+                        device_name, fingerprint
+                    );
                 } else {
                     println!("❌ Pairing was rejected by remote peer.");
                 }
@@ -244,7 +261,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             } else {
                 println!("Trusted Peers:");
                 for (fp, p) in &known.peers {
-                    println!("  • {} | Fingerprint: {} | Tailscale: {:?}", p.name, fp, p.tailscale_ip);
+                    println!(
+                        "  • {} | Fingerprint: {} | Tailscale: {:?}",
+                        p.name, fp, p.tailscale_ip
+                    );
                 }
             }
         }
@@ -274,7 +294,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             };
 
             println!("Probing route to '{}'...", target);
-            let (socket, route) = PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000)).await?;
+            let (socket, route) =
+                PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000)).await?;
             println!("🔗 Connected via {} ({})", route.route_type, route.addr);
 
             let mut stream = FramedStream::new(socket);
@@ -300,47 +321,54 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             );
             pb.set_position(start_offset);
 
+            let stream = std::sync::Arc::new(tokio::sync::Mutex::new(stream));
             FileSender::stream_file(&file, &transfer_id, start_offset, |msg, current, _total| {
                 pb.set_position(current);
-                tokio::task::block_in_place(|| {
-                    tokio::runtime::Handle::current().block_on(async {
-                        stream.send_msg(&msg).await.map_err(|e| connect_core::error::ConnectError::Transfer(e.to_string()))
-                    })
-                })
-            }).await?;
+                let stream = std::sync::Arc::clone(&stream);
+                async move {
+                    let mut guard = stream.lock().await;
+                    guard
+                        .send_msg(&msg)
+                        .await
+                        .map_err(|e| connect_core::error::ConnectError::Transfer(e.to_string()))
+                }
+            })
+            .await?;
 
             pb.finish_with_message("Transfer complete! 🎉");
         }
 
-        Commands::Clip { sub } => {
-            match sub {
-                Some(ClipCommands::Show) | None => {
-                    let mut clip = arboard::Clipboard::new()?;
-                    let text = clip.get_text().unwrap_or_else(|_| "(no text content)".to_string());
-                    println!("{}", text);
-                }
-                Some(ClipCommands::Send { text, target }) => {
-                    let known = KnownPeers::load();
-                    let hash = blake3::hash(text.as_bytes()).to_hex().to_string();
-                    let msg = Message::ClipboardSync {
-                        origin_id: "cli".to_string(),
-                        sequence: 1,
-                        blake3_hash: hash,
-                        content_type: "text".to_string(),
-                        payload_b64: data_encoding::BASE64.encode(text.as_bytes()),
-                        is_sensitive: false,
-                    };
-
-                    println!("Probing route to '{}'...", target);
-                    let (socket, route) = PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000)).await?;
-                    println!("🔗 Connected via {} ({})", route.route_type, route.addr);
-
-                    let mut stream = FramedStream::new(socket);
-                    stream.send_msg(&msg).await?;
-                    println!("✅ Sent clipboard snippet to {}!", target);
-                }
+        Commands::Clip { sub } => match sub {
+            Some(ClipCommands::Show) | None => {
+                let mut clip = arboard::Clipboard::new()?;
+                let text = clip
+                    .get_text()
+                    .unwrap_or_else(|_| "(no text content)".to_string());
+                println!("{}", text);
             }
-        }
+            Some(ClipCommands::Send { text, target }) => {
+                let known = KnownPeers::load();
+                let hash = blake3::hash(text.as_bytes()).to_hex().to_string();
+                let msg = Message::ClipboardSync {
+                    origin_id: "cli".to_string(),
+                    sequence: 1,
+                    blake3_hash: hash,
+                    content_type: "text".to_string(),
+                    payload_b64: data_encoding::BASE64.encode(text.as_bytes()),
+                    is_sensitive: false,
+                };
+
+                println!("Probing route to '{}'...", target);
+                let (socket, route) =
+                    PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000))
+                        .await?;
+                println!("🔗 Connected via {} ({})", route.route_type, route.addr);
+
+                let mut stream = FramedStream::new(socket);
+                stream.send_msg(&msg).await?;
+                println!("✅ Sent clipboard snippet to {}!", target);
+            }
+        },
 
         // 🚀 Context Handoff ("ReZume")
         Commands::Handoff { action } => match action {
@@ -368,7 +396,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 };
 
                 println!("Probing route to '{}'...", target);
-                let (socket, route) = PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000)).await?;
+                let (socket, route) =
+                    PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000))
+                        .await?;
                 println!("🔗 Connected via {} ({})", route.route_type, route.addr);
 
                 let mut stream = FramedStream::new(socket);
@@ -376,7 +406,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
                 let resp = stream.recv_msg().await?;
                 if let Message::ContextHandoffAck { status, .. } = resp {
-                    println!("✅ Handoff delivered successfully (acknowledged: {})!", status);
+                    println!(
+                        "✅ Handoff delivered successfully (acknowledged: {})!",
+                        status
+                    );
                 } else {
                     println!("✅ Handoff beacon dispatched.");
                 }
@@ -407,44 +440,69 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         },
 
         // 📁 ~/Mesh Hot-Folder
-        Commands::Mesh { action } => match action {
-            Some(MeshCommands::Status) | None => {
-                let engine = MeshSyncEngine::new();
-                let files = engine.scan_and_update().await.unwrap_or_default();
-                let mesh_dir = engine.mesh_dir();
-                println!("╭───────────────────────────────────────────────────╮");
-                println!("│ 📁 Connect ~/Mesh Hot-Folder Status               │");
-                println!("╰───────────────────────────────────────────────────╯");
-                println!("  Directory: {:?} (Auto-syncs across paired mesh)", mesh_dir);
-                println!("  Tracked Items: {}", files.len());
-                for entry in files {
-                    let status = if entry.is_deleted { "deleted" } else { "synced" };
-                    let hash_preview = if entry.blake3_hash.len() >= 8 { &entry.blake3_hash[..8] } else { &entry.blake3_hash };
-                    println!("    • {} ({} bytes, hash: {}...) [{}]", entry.relative_path, entry.size, hash_preview, status);
+        Commands::Mesh { action } => {
+            match action {
+                Some(MeshCommands::Status) | None => {
+                    let engine = MeshSyncEngine::new();
+                    let files = engine.scan_and_update().await.unwrap_or_default();
+                    let mesh_dir = engine.mesh_dir();
+                    println!("╭───────────────────────────────────────────────────╮");
+                    println!("│ 📁 Connect ~/Mesh Hot-Folder Status               │");
+                    println!("╰───────────────────────────────────────────────────╯");
+                    println!(
+                        "  Directory: {:?} (Auto-syncs across paired mesh)",
+                        mesh_dir
+                    );
+                    println!("  Tracked Items: {}", files.len());
+                    for entry in files {
+                        let status = if entry.is_deleted {
+                            "deleted"
+                        } else {
+                            "synced"
+                        };
+                        let hash_preview = if entry.blake3_hash.len() >= 8 {
+                            &entry.blake3_hash[..8]
+                        } else {
+                            &entry.blake3_hash
+                        };
+                        println!(
+                            "    • {} ({} bytes, hash: {}...) [{}]",
+                            entry.relative_path, entry.size, hash_preview, status
+                        );
+                    }
+                    println!("\n💡 Any file dropped into {:?} automatically replicates to paired devices.", mesh_dir);
                 }
-                println!("\n💡 Any file dropped into {:?} automatically replicates to paired devices.", mesh_dir);
+                Some(MeshCommands::Sync { target }) => {
+                    let identity_cfg = DeviceIdentity::default();
+                    let known = KnownPeers::load();
+                    let engine = MeshSyncEngine::new();
+
+                    println!("Scanning {:?}...", engine.mesh_dir());
+                    let files = engine.scan_and_update().await?;
+                    println!(
+                        "Found {} items in manifest. Connecting to '{}'...",
+                        files.len(),
+                        target
+                    );
+
+                    let (socket, route) =
+                        PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000))
+                            .await?;
+                    println!("🔗 Connected via {} ({})", route.route_type, route.addr);
+
+                    let mut stream = FramedStream::new(socket);
+                    let msg = Message::MeshSyncManifest {
+                        origin_id: identity_cfg.id,
+                        files,
+                    };
+                    stream.send_msg(&msg).await?;
+                    println!(
+                        "✅ Manifest pushed to {}! Waiting for sync requests...",
+                        target
+                    );
+                }
             }
-            Some(MeshCommands::Sync { target }) => {
-                let identity_cfg = DeviceIdentity::default();
-                let known = KnownPeers::load();
-                let engine = MeshSyncEngine::new();
-
-                println!("Scanning {:?}...", engine.mesh_dir());
-                let files = engine.scan_and_update().await?;
-                println!("Found {} items in manifest. Connecting to '{}'...", files.len(), target);
-
-                let (socket, route) = PeerRouter::connect_to_peer(&target, &known, Duration::from_millis(2000)).await?;
-                println!("🔗 Connected via {} ({})", route.route_type, route.addr);
-
-                let mut stream = FramedStream::new(socket);
-                let msg = Message::MeshSyncManifest {
-                    origin_id: identity_cfg.id,
-                    files,
-                };
-                stream.send_msg(&msg).await?;
-                println!("✅ Manifest pushed to {}! Waiting for sync requests...", target);
-            }
-        },
+        }
 
         Commands::Island => {
             println!("🚀 Launching Connect Dynamic Island overlay...");

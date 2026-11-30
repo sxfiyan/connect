@@ -77,7 +77,10 @@ impl FileReceiver {
         };
 
         if let Err(e) = fs::create_dir_all(&self.download_dir).await {
-            error!("Failed to create download dir {:?}: {}", self.download_dir, e);
+            error!(
+                "Failed to create download dir {:?}: {}",
+                self.download_dir, e
+            );
             return Message::FileReject {
                 transfer_id: transfer_id.to_string(),
                 reason: format!("Failed to prepare download directory: {}", e),
@@ -85,18 +88,16 @@ impl FileReceiver {
         }
 
         // Check if an existing .part and .state file exist with matching checksum
-        let start_offset =
-            if let Some(state) = TransferState::load(&self.download_dir, &safe_filename).await {
-                if state.blake3_checksum == checksum && state.total_size == total_size {
-                    let part_path = TransferState::part_file_path(&self.download_dir, &safe_filename);
-                    if let Ok(meta) = fs::metadata(&part_path).await {
-                        if meta.len() <= total_size {
-                            meta.len()
-                        } else {
-                            let _ = fs::remove_file(&part_path).await;
-                            0
-                        }
+        let start_offset = if let Some(state) =
+            TransferState::load(&self.download_dir, &safe_filename).await
+        {
+            if state.blake3_checksum == checksum && state.total_size == total_size {
+                let part_path = TransferState::part_file_path(&self.download_dir, &safe_filename);
+                if let Ok(meta) = fs::metadata(&part_path).await {
+                    if meta.len() <= total_size {
+                        meta.len()
                     } else {
+                        let _ = fs::remove_file(&part_path).await;
                         0
                     }
                 } else {
@@ -104,7 +105,10 @@ impl FileReceiver {
                 }
             } else {
                 0
-            };
+            }
+        } else {
+            0
+        };
 
         let state = TransferState {
             transfer_id: transfer_id.to_string(),
@@ -150,6 +154,7 @@ impl FileReceiver {
         let mut file = OpenOptions::new()
             .create(true)
             .write(true)
+            .truncate(false)
             .open(&part_path)
             .await?;
 

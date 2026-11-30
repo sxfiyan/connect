@@ -15,7 +15,12 @@ impl MdnsDiscovery {
         Ok(Self { daemon })
     }
 
-    pub fn register(&self, instance_name: &str, port: u16, fingerprint: &str) -> Result<(), mdns_sd::Error> {
+    pub fn register(
+        &self,
+        instance_name: &str,
+        port: u16,
+        fingerprint: &str,
+    ) -> Result<(), mdns_sd::Error> {
         let mut properties = HashMap::new();
         properties.insert("fp".to_string(), fingerprint.to_string());
         properties.insert("ver".to_string(), "1".to_string());
@@ -31,7 +36,10 @@ impl MdnsDiscovery {
         )?;
 
         self.daemon.register(service_info)?;
-        info!("mDNS registered service: {} on port {}", instance_name, port);
+        info!(
+            "mDNS registered service: {} on port {}",
+            instance_name, port
+        );
         Ok(())
     }
 

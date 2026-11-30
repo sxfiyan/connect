@@ -1,7 +1,7 @@
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
-use serde::{Deserialize, Serialize};
 use tracing::info;
 
 use crate::config::get_config_dir;
@@ -67,7 +67,7 @@ impl HandoffEngine {
             if output.status.success() {
                 let res = String::from_utf8_lossy(&output.stdout).trim().to_string();
                 let parts: Vec<&str> = res.split("|||").collect();
-                let app_name = parts.get(0).unwrap_or(&"Unknown").to_string();
+                let app_name = parts.first().unwrap_or(&"Unknown").to_string();
                 let title = parts.get(1).unwrap_or(&"Active Context").to_string();
                 let url = parts.get(2).and_then(|u| {
                     let s = u.trim();
@@ -84,7 +84,9 @@ impl HandoffEngine {
                     url,
                     media_pos_secs: None,
                     task_command: None,
-                    task_cwd: std::env::current_dir().ok().map(|p| p.to_string_lossy().to_string()),
+                    task_cwd: std::env::current_dir()
+                        .ok()
+                        .map(|p| p.to_string_lossy().to_string()),
                     timestamp: now,
                 });
             }
@@ -110,7 +112,9 @@ impl HandoffEngine {
                 url: None,
                 media_pos_secs: None,
                 task_command: None,
-                task_cwd: std::env::current_dir().ok().map(|p| p.to_string_lossy().to_string()),
+                task_cwd: std::env::current_dir()
+                    .ok()
+                    .map(|p| p.to_string_lossy().to_string()),
                 timestamp: now,
             });
         }
@@ -122,7 +126,9 @@ impl HandoffEngine {
             url: None,
             media_pos_secs: None,
             task_command: None,
-            task_cwd: std::env::current_dir().ok().map(|p| p.to_string_lossy().to_string()),
+            task_cwd: std::env::current_dir()
+                .ok()
+                .map(|p| p.to_string_lossy().to_string()),
             timestamp: now,
         })
     }
@@ -134,7 +140,10 @@ impl HandoffEngine {
 
     /// Applies a received handoff context, storing `latest_handoff.json` in `config_dir`.
     pub fn apply_context_to_dir(ctx: &HandoffContext, config_dir: &std::path::Path) -> Result<()> {
-        info!("Applying handoff context: '{}' ({})", ctx.title, ctx.app_name);
+        info!(
+            "Applying handoff context: '{}' ({})",
+            ctx.title, ctx.app_name
+        );
 
         // Store latest handoff state file
         let _ = fs::create_dir_all(config_dir);

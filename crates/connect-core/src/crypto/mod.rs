@@ -1,8 +1,8 @@
+use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use serde::{Deserialize, Serialize};
-use rcgen::{CertificateParams, KeyPair, DistinguishedName, DnType};
 
 use crate::config::get_config_dir;
 use crate::error::{ConnectError, Result};
@@ -10,7 +10,9 @@ use crate::error::{ConnectError, Result};
 pub fn compute_fingerprint(cert_der: &[u8]) -> String {
     let hash = blake3::hash(cert_der);
     let hex = hash.to_hex();
-    hex[..16].chars().collect::<Vec<_>>()
+    hex[..16]
+        .chars()
+        .collect::<Vec<_>>()
         .chunks(2)
         .map(|c| c.iter().collect::<String>())
         .collect::<Vec<_>>()
@@ -106,7 +108,12 @@ impl KnownPeers {
         })
     }
 
-    pub fn update_peer_address(&mut self, fingerprint: &str, ip: &str, is_tailscale: bool) -> Result<()> {
+    pub fn update_peer_address(
+        &mut self,
+        fingerprint: &str,
+        ip: &str,
+        is_tailscale: bool,
+    ) -> Result<()> {
         if let Some(peer) = self.peers.get_mut(fingerprint) {
             if is_tailscale {
                 peer.tailscale_ip = Some(ip.to_string());
@@ -126,7 +133,10 @@ impl KnownPeers {
     pub fn remove_peer(&mut self, fingerprint_or_name: &str) -> Result<bool> {
         let mut to_remove = None;
         for (fp, entry) in &self.peers {
-            if fp == fingerprint_or_name || entry.name == fingerprint_or_name || entry.id == fingerprint_or_name {
+            if fp == fingerprint_or_name
+                || entry.name == fingerprint_or_name
+                || entry.id == fingerprint_or_name
+            {
                 to_remove = Some(fp.clone());
                 break;
             }
@@ -160,7 +170,7 @@ impl Identity {
         if cert_path.exists() && key_path.exists() {
             let cert_pem = fs::read_to_string(&cert_path)?;
             let key_pem = fs::read_to_string(&key_path)?;
-            
+
             // Re-read DER from companion file or parse base64
             let der_path = cfg.join("identity.der");
             let cert_der = if der_path.exists() {
@@ -168,7 +178,7 @@ impl Identity {
             } else {
                 cert_pem.as_bytes().to_vec()
             };
-            
+
             let fingerprint = compute_fingerprint(&cert_der);
             return Ok(Self {
                 cert_der,
@@ -188,9 +198,10 @@ impl Identity {
             rcgen::SanType::IpAddress(std::net::IpAddr::V4(std::net::Ipv4Addr::new(127, 0, 0, 1))),
         ];
 
-        let keypair = KeyPair::generate()
-            .map_err(|e| ConnectError::Cert(format!("Keygen failed: {}", e)))?;
-        let cert = params.self_signed(&keypair)
+        let keypair =
+            KeyPair::generate().map_err(|e| ConnectError::Cert(format!("Keygen failed: {}", e)))?;
+        let cert = params
+            .self_signed(&keypair)
             .map_err(|e| ConnectError::Cert(format!("Certgen failed: {}", e)))?;
 
         let cert_pem = cert.pem();

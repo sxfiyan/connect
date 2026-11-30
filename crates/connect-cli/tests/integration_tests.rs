@@ -22,7 +22,7 @@ fn make_temp_dir(label: &str) -> PathBuf {
 
 fn make_valid_der_cert(fill: u8) -> Vec<u8> {
     let mut der = vec![0x30, 0x40];
-    der.extend(std::iter::repeat(fill).take(64));
+    der.extend(std::iter::repeat_n(fill, 64));
     der
 }
 

@@ -127,16 +127,22 @@ impl PinnedPeerVerifier {
     fn new(trusted: TrustedFingerprints) -> Self {
         Self {
             trusted,
-            supported_algs: rustls::crypto::ring::default_provider().signature_verification_algorithms,
+            supported_algs: rustls::crypto::ring::default_provider()
+                .signature_verification_algorithms,
         }
     }
 
-    fn verify_pinned(&self, end_entity: &CertificateDer<'_>) -> std::result::Result<(), RustlsError> {
+    fn verify_pinned(
+        &self,
+        end_entity: &CertificateDer<'_>,
+    ) -> std::result::Result<(), RustlsError> {
         let fp = compute_fingerprint(end_entity.as_ref());
         if self.trusted.contains(&fp) {
             Ok(())
         } else {
-            Err(RustlsError::InvalidCertificate(CertificateError::UnknownIssuer))
+            Err(RustlsError::InvalidCertificate(
+                CertificateError::UnknownIssuer,
+            ))
         }
     }
 }
@@ -343,14 +349,16 @@ mod tests {
             Identity::load_or_generate_in(&base.join("untrusted"), "untrusted").unwrap();
 
         let mut server_known = KnownPeers::default();
-        server_known
-            .peers
-            .insert(trusted_id.fingerprint.clone(), make_peer_entry("trusted", &trusted_id));
+        server_known.peers.insert(
+            trusted_id.fingerprint.clone(),
+            make_peer_entry("trusted", &trusted_id),
+        );
 
         let mut client_known = KnownPeers::default();
-        client_known
-            .peers
-            .insert(server_id.fingerprint.clone(), make_peer_entry("server", &server_id));
+        client_known.peers.insert(
+            server_id.fingerprint.clone(),
+            make_peer_entry("server", &server_id),
+        );
 
         let acceptor = TlsTransport::acceptor(&server_id, &server_known).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -410,7 +418,10 @@ mod tests {
                 .unwrap();
         let tcp3 = TcpStream::connect(addr).await.unwrap();
         let client_err = TlsTransport::connect(&wrong_pin_connector, tcp3, "localhost").await;
-        assert!(client_err.is_err(), "client must reject untrusted server cert");
+        assert!(
+            client_err.is_err(),
+            "client must reject untrusted server cert"
+        );
 
         server_task.await.unwrap();
         let _ = std::fs::remove_dir_all(&base);

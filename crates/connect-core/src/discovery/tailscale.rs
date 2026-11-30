@@ -1,5 +1,5 @@
-use std::process::Command;
 use serde::{Deserialize, Serialize};
+use std::process::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TailscalePeer {
@@ -37,21 +37,25 @@ impl TailscaleDiscovery {
         let mut peers = Vec::new();
         if let Some(peer_map) = v.get("Peer").and_then(|p| p.as_object()) {
             for (_key, peer_val) in peer_map {
-                let hostname = peer_val.get("HostName")
+                let hostname = peer_val
+                    .get("HostName")
                     .and_then(|h| h.as_str())
                     .unwrap_or("unknown")
                     .to_string();
 
-                let os = peer_val.get("OS")
+                let os = peer_val
+                    .get("OS")
                     .and_then(|o| o.as_str())
                     .unwrap_or("unknown")
                     .to_string();
 
-                let online = peer_val.get("Online")
+                let online = peer_val
+                    .get("Online")
                     .and_then(|o| o.as_bool())
                     .unwrap_or(false);
 
-                let ip = peer_val.get("TailscaleIPs")
+                let ip = peer_val
+                    .get("TailscaleIPs")
                     .and_then(|ips| ips.as_array())
                     .and_then(|arr| arr.first())
                     .and_then(|ip| ip.as_str())

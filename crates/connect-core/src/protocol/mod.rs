@@ -3,8 +3,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", content = "payload")]
 pub enum Message {
-    Ping { timestamp: u64 },
-    Pong { timestamp: u64 },
+    Ping {
+        timestamp: u64,
+    },
+    Pong {
+        timestamp: u64,
+    },
 
     PairRequest {
         device_id: String,
@@ -25,7 +29,7 @@ pub enum Message {
         blake3_hash: String,
         content_type: String, // "text", "image", "url"
         payload_b64: String,
-        is_sensitive: bool,   // true if flagged by password manager
+        is_sensitive: bool, // true if flagged by password manager
     },
 
     FileOffer {

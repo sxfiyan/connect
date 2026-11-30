@@ -1,15 +1,15 @@
 pub mod dedupe;
 pub mod sanitize;
 
+use arboard::Clipboard;
 use std::sync::Arc;
 use std::time::Duration;
-use arboard::Clipboard;
 use tokio::sync::mpsc;
 use tracing::{debug, error, info};
 
+use connect_core::protocol::Message;
 pub use dedupe::AntiLoopTracker;
 pub use sanitize::Sanitizer;
-use connect_core::protocol::Message;
 
 pub struct ClipboardService {
     tracker: AntiLoopTracker,
@@ -54,15 +54,17 @@ impl ClipboardService {
 
                     let hash = blake3::hash(text.as_bytes()).to_hex().to_string();
                     if self.tracker.check_and_update_hash(&hash).await {
-                        let is_sensitive = Sanitizer::is_password_or_token(&text) || Sanitizer::check_macos_sensitive();
+                        let is_sensitive = Sanitizer::is_password_or_token(&text)
+                            || Sanitizer::check_macos_sensitive();
                         let seq = self.tracker.next_sequence();
 
                         let payload_b64 = data_encoding::BASE64.encode(text.as_bytes());
-                        let content_type = if text.starts_with("http://") || text.starts_with("https://") {
-                            "url".to_string()
-                        } else {
-                            "text".to_string()
-                        };
+                        let content_type =
+                            if text.starts_with("http://") || text.starts_with("https://") {
+                                "url".to_string()
+                            } else {
+                                "text".to_string()
+                            };
 
                         let msg = Message::ClipboardSync {
                             origin_id: self.tracker.origin_id().to_string(),
@@ -81,7 +83,10 @@ impl ClipboardService {
         });
     }
 
-    pub async fn apply_remote_sync(&self, msg: &Message) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    pub async fn apply_remote_sync(
+        &self,
+        msg: &Message,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Message::ClipboardSync {
             origin_id,
             sequence: _,
@@ -89,7 +94,8 @@ impl ClipboardService {
             content_type: _,
             payload_b64,
             is_sensitive,
-        } = msg {
+        } = msg
+        {
             if origin_id == self.tracker.origin_id() {
                 return Ok(()); // Ignore our own reflection
             }
@@ -177,7 +183,9 @@ mod tests {
     fn sanitizer_flags_tokens_and_allows_normal_text() {
         assert!(Sanitizer::is_password_or_token("ghp_1234567890abcdef"));
         assert!(Sanitizer::is_password_or_token("xoxb-1234-5678"));
-        assert!(Sanitizer::is_password_or_token("sk-proj-abcdefghijklmnopqrstuvwxyz1234"));
+        assert!(Sanitizer::is_password_or_token(
+            "sk-proj-abcdefghijklmnopqrstuvwxyz1234"
+        ));
         assert!(!Sanitizer::is_password_or_token("https://example.com/docs"));
     }
 }

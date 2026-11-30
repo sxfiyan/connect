@@ -84,7 +84,8 @@ impl PeerRouter {
         let q = target.to_lowercase();
         for tp in tailnet {
             let tp_host_lower = tp.hostname.to_lowercase();
-            let matches_target = tp_host_lower == q || tp.ip == target || known_names.contains(&tp_host_lower);
+            let matches_target =
+                tp_host_lower == q || tp.ip == target || known_names.contains(&tp_host_lower);
             if tp.online && matches_target {
                 let addr = format!("{}:{}", tp.ip, DEFAULT_PORT);
                 if !candidates.iter().any(|c| c.addr == addr) {
@@ -125,19 +126,34 @@ impl PeerRouter {
         let mut last_err = None;
 
         for candidate in candidates {
-            debug!("Probing candidate route {} ({})", candidate.addr, candidate.route_type);
+            debug!(
+                "Probing candidate route {} ({})",
+                candidate.addr, candidate.route_type
+            );
             match timeout(probe_timeout, TcpStream::connect(&candidate.addr)).await {
                 Ok(Ok(stream)) => {
-                    info!("🔗 Connected to '{}' via {} at {}", target, candidate.route_type, candidate.addr);
+                    info!(
+                        "🔗 Connected to '{}' via {} at {}",
+                        target, candidate.route_type, candidate.addr
+                    );
                     return Ok((stream, candidate));
                 }
                 Ok(Err(e)) => {
                     debug!("Route {} failed: {}", candidate.addr, e);
-                    last_err = Some(ConnectError::Network(format!("Failed to connect to {}: {}", candidate.addr, e)));
+                    last_err = Some(ConnectError::Network(format!(
+                        "Failed to connect to {}: {}",
+                        candidate.addr, e
+                    )));
                 }
                 Err(_) => {
-                    debug!("Route {} timed out after {:?}", candidate.addr, probe_timeout);
-                    last_err = Some(ConnectError::Network(format!("Connection to {} timed out", candidate.addr)));
+                    debug!(
+                        "Route {} timed out after {:?}",
+                        candidate.addr, probe_timeout
+                    );
+                    last_err = Some(ConnectError::Network(format!(
+                        "Connection to {} timed out",
+                        candidate.addr
+                    )));
                 }
             }
         }

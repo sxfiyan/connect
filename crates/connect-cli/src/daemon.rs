@@ -60,7 +60,9 @@ pub struct DaemonConfig {
 }
 
 impl DaemonConfig {
-    pub fn from_system(auto_approve: bool) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+    pub fn from_system(
+        auto_approve: bool,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         ensure_dirs()?;
         let identity_cfg = DeviceIdentity::default();
         let identity = Identity::load_or_generate(&identity_cfg.name)?;
@@ -143,8 +145,7 @@ pub fn validate_der_cert(cert_der_b64: &str) -> Result<Vec<u8>, String> {
 fn save_known_peers_to_dir(config_dir: &Path, kp: &KnownPeers) -> std::io::Result<()> {
     std::fs::create_dir_all(config_dir)?;
     let path = config_dir.join("known_peers.json");
-    let data = serde_json::to_string_pretty(kp)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    let data = serde_json::to_string_pretty(kp).map_err(std::io::Error::other)?;
     std::fs::write(path, data)
 }
 
@@ -170,7 +171,10 @@ async fn record_connected_peer(
 ) {
     let normalized_route = if route_type.contains("Tailscale") {
         "Tailscale".to_string()
-    } else if route_type.contains("LAN") || route_type.contains("mDNS") || route_type.contains("Direct") {
+    } else if route_type.contains("LAN")
+        || route_type.contains("mDNS")
+        || route_type.contains("Direct")
+    {
         "LAN".to_string()
     } else {
         route_type.to_string()
@@ -194,8 +198,7 @@ fn write_daemon_state(config_dir: &Path, state: &DaemonState) -> std::io::Result
     std::fs::create_dir_all(config_dir)?;
     let tmp_path = config_dir.join("daemon_state.json.tmp");
     let final_path = config_dir.join("daemon_state.json");
-    let data = serde_json::to_string_pretty(state)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+    let data = serde_json::to_string_pretty(state).map_err(std::io::Error::other)?;
     std::fs::write(&tmp_path, data)?;
     std::fs::rename(&tmp_path, &final_path)?;
     Ok(())
@@ -230,7 +233,9 @@ async fn build_daemon_state(
     }
 }
 
-pub async fn run_daemon(auto_approve: bool) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+pub async fn run_daemon(
+    auto_approve: bool,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let config = DaemonConfig::from_system(auto_approve)?;
     let bind_addr = format!("0.0.0.0:{}", DEFAULT_PORT);
     let listener = TcpListener::bind(&bind_addr).await?;
@@ -272,7 +277,10 @@ pub async fn spawn_daemon_with_listener(
         if let Ok(mdns) = MdnsDiscovery::new() {
             let _ = mdns.register(&config.device_name, local_addr.port(), &config.fingerprint);
             let _ = mdns.browse(move |name, addr, fp| {
-                info!("Discovered peer via mDNS: {} at {} (fp: {})", name, addr, fp);
+                info!(
+                    "Discovered peer via mDNS: {} at {} (fp: {})",
+                    name, addr, fp
+                );
                 let _ = mdns_tx.try_send((fp, addr.ip().to_string()));
             });
         }
@@ -521,6 +529,7 @@ pub async fn spawn_daemon_with_listener(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn handle_connection(
     socket: TcpStream,
     peer_addr: SocketAddr,
@@ -552,7 +561,10 @@ async fn handle_connection(
                 let der = match validate_der_cert(&cert_der_b64) {
                     Ok(d) => d,
                     Err(err) => {
-                        warn!("Rejecting PairRequest from '{}' ({}): {}", device_name, peer_addr, err);
+                        warn!(
+                            "Rejecting PairRequest from '{}' ({}): {}",
+                            device_name, peer_addr, err
+                        );
                         let reject = Message::PairResponse {
                             approved: false,
                             device_id: config.device_id.clone(),
@@ -566,7 +578,10 @@ async fn handle_connection(
 
                 let fp = compute_fingerprint(&der);
 
-                println!("\n🔐 PAIRING REQUEST from '{}' (ID: {})", device_name, device_id);
+                println!(
+                    "\n🔐 PAIRING REQUEST from '{}' (ID: {})",
+                    device_name, device_id
+                );
                 println!("Fingerprint: {}", fp);
                 println!("SAS Pairing Code: {}", sas_code);
 
@@ -578,7 +593,10 @@ async fn handle_connection(
                 let approved = if is_trusted {
                     true
                 } else if config.auto_approve {
-                    info!("Auto-approving pairing request from '{}' ({})", device_name, fp);
+                    info!(
+                        "Auto-approving pairing request from '{}' ({})",
+                        device_name, fp
+                    );
                     true
                 } else {
                     let dev_name = device_name.clone();
@@ -605,10 +623,8 @@ async fn handle_connection(
                 if approved {
                     let mut kp = known_peers.lock().await;
                     let existing_ts_ip = kp.peers.get(&fp).and_then(|p| p.tailscale_ip.clone());
-                    let existing_ts_host = kp
-                        .peers
-                        .get(&fp)
-                        .and_then(|p| p.tailscale_hostname.clone());
+                    let existing_ts_host =
+                        kp.peers.get(&fp).and_then(|p| p.tailscale_hostname.clone());
                     let entry = PeerEntry {
                         id: device_id.clone(),
                         name: device_name.clone(),
@@ -667,9 +683,9 @@ async fn handle_connection(
                 is_last,
             } => {
                 let chunk_bytes = data_encoding::BASE64.decode(chunk_b64.as_bytes())?;
-                if let Some((filename, expected_checksum)) = active_transfers.get(&transfer_id).cloned() {
+                if active_transfers.contains_key(&transfer_id) {
                     match file_receiver
-                        .handle_chunk(&filename, offset, &chunk_bytes, is_last, &expected_checksum)
+                        .handle_chunk(&transfer_id, offset, &chunk_bytes, is_last)
                         .await
                     {
                         Ok(Some(dest_path)) => {
@@ -696,7 +712,10 @@ async fn handle_connection(
                         }
                     }
                 } else {
-                    warn!("Received FileChunk for unknown transfer_id '{}'", transfer_id);
+                    warn!(
+                        "Received FileChunk for unknown transfer_id '{}'",
+                        transfer_id
+                    );
                 }
             }
             Message::FileComplete {

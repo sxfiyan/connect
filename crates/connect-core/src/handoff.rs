@@ -7,7 +7,7 @@ use tracing::info;
 use crate::config::get_config_dir;
 use crate::error::{ConnectError, Result};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct HandoffContext {
     pub app_name: String,
     pub title: String,
@@ -129,24 +129,32 @@ impl HandoffEngine {
 
     /// Applies a received handoff context (e.g. opens browser URL or logs task)
     pub fn apply_context(ctx: &HandoffContext) -> Result<()> {
+        Self::apply_context_to_dir(ctx, &get_config_dir())
+    }
+
+    /// Applies a received handoff context, storing `latest_handoff.json` in `config_dir`.
+    pub fn apply_context_to_dir(ctx: &HandoffContext, config_dir: &std::path::Path) -> Result<()> {
         info!("Applying handoff context: '{}' ({})", ctx.title, ctx.app_name);
 
         // Store latest handoff state file
-        let path = get_config_dir().join("latest_handoff.json");
+        let _ = fs::create_dir_all(config_dir);
+        let path = config_dir.join("latest_handoff.json");
         if let Ok(data) = serde_json::to_string_pretty(ctx) {
             let _ = fs::write(path, data);
         }
 
-        // Open URL if present
-        if let Some(url) = &ctx.url {
-            info!("🚀 Resuming remote browser tab: {}", url);
-            #[cfg(target_os = "macos")]
-            {
-                let _ = Command::new("open").arg(url).spawn();
-            }
-            #[cfg(target_os = "linux")]
-            {
-                let _ = Command::new("xdg-open").arg(url).spawn();
+        // Open URL if present (unless running headless/test mode)
+        if std::env::var_os("CONNECT_HEADLESS").is_none() {
+            if let Some(url) = &ctx.url {
+                info!("🚀 Resuming remote browser tab: {}", url);
+                #[cfg(target_os = "macos")]
+                {
+                    let _ = Command::new("open").arg(url).spawn();
+                }
+                #[cfg(target_os = "linux")]
+                {
+                    let _ = Command::new("xdg-open").arg(url).spawn();
+                }
             }
         }
 
@@ -155,7 +163,12 @@ impl HandoffEngine {
 
     /// Read latest stored handoff context
     pub fn get_latest() -> Option<HandoffContext> {
-        let path = get_config_dir().join("latest_handoff.json");
+        Self::get_latest_in_dir(&get_config_dir())
+    }
+
+    /// Read latest stored handoff context from a specific config directory
+    pub fn get_latest_in_dir(config_dir: &std::path::Path) -> Option<HandoffContext> {
+        let path = config_dir.join("latest_handoff.json");
         if path.exists() {
             if let Ok(data) = fs::read_to_string(path) {
                 return serde_json::from_str(&data).ok();

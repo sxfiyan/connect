@@ -4,10 +4,10 @@
 #import <arpa/inet.h>
 #import <mach-o/dyld.h>
 
-static const CGFloat COLLAPSED_WIDTH = 240.0;
-static const CGFloat COLLAPSED_HEIGHT = 32.0;
-static const CGFloat EXPANDED_WIDTH = 460.0;
-static const CGFloat EXPANDED_HEIGHT = 310.0;
+static const CGFloat COLLAPSED_WIDTH = 268.0;
+static const CGFloat COLLAPSED_HEIGHT = 34.0;
+static const CGFloat EXPANDED_WIDTH = 484.0;
+static const CGFloat EXPANDED_HEIGHT = 316.0;
 
 static NSString *ConnectConfigDir(void) {
     return [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/connect"];
@@ -155,6 +155,31 @@ static NSString *FormatSixDigitPIN(NSString *pin) {
     return pin ?: @"514 657";
 }
 
+// MARK: - Palette Tokens & Helpers
+
+static NSColor *ColorObsidianTint(void) {
+    return [NSColor colorWithRed:0.04 green:0.05 blue:0.08 alpha:0.38];
+}
+
+static NSColor *ColorSignalCyan(CGFloat alpha) {
+    return [NSColor colorWithRed:0.22 green:0.74 blue:0.97 alpha:alpha];
+}
+
+static NSColor *ColorMeshEmerald(CGFloat alpha) {
+    return [NSColor colorWithRed:0.13 green:0.77 blue:0.37 alpha:alpha];
+}
+
+static NSColor *ColorAmberStandby(CGFloat alpha) {
+    return [NSColor colorWithRed:0.96 green:0.62 blue:0.04 alpha:alpha];
+}
+
+static NSFont *MonoUtilityFont(CGFloat size, NSFontWeight weight) {
+    if (@available(macOS 10.15, *)) {
+        return [NSFont monospacedSystemFontOfSize:size weight:weight];
+    }
+    return [NSFont monospacedDigitSystemFontOfSize:size weight:weight];
+}
+
 // MARK: - SF Symbol & Layer Helpers
 
 static NSImage *SFSymbolImage(NSString *name, CGFloat pointSize, NSFontWeight weight) {
@@ -181,12 +206,54 @@ static NSImageView *MakeSymbolView(NSRect frame, NSString *symbolName, CGFloat p
 static NSView *MakeBentoCard(NSRect frame, CGFloat radius) {
     NSView *card = [[NSView alloc] initWithFrame:frame];
     card.wantsLayer = YES;
-    card.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.06] CGColor];
+    card.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.055] CGColor];
     card.layer.cornerRadius = radius;
     card.layer.cornerCurve = kCACornerCurveContinuous;
     card.layer.borderWidth = 0.5;
-    card.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.09] CGColor];
+    card.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.11] CGColor];
     return card;
+}
+
+static void AddReticleCorner(NSView *parent, NSRect frame, BOOL left, BOOL top) {
+    NSView *h = [[NSView alloc] initWithFrame:NSMakeRect(left ? frame.origin.x : frame.origin.x + frame.size.width - 7,
+                                                         top ? frame.origin.y + frame.size.height - 1 : frame.origin.y,
+                                                         7, 1)];
+    h.wantsLayer = YES;
+    h.layer.backgroundColor = [ColorSignalCyan(0.45) CGColor];
+    [parent addSubview:h];
+
+    NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(left ? frame.origin.x : frame.origin.x + frame.size.width - 1,
+                                                         top ? frame.origin.y + frame.size.height - 7 : frame.origin.y,
+                                                         1, 7)];
+    v.wantsLayer = YES;
+    v.layer.backgroundColor = [ColorSignalCyan(0.45) CGColor];
+    [parent addSubview:v];
+}
+
+static void SetPillButtonTitleStyled(NSButton *btn,
+                                     NSString *title,
+                                     NSString *symbolName,
+                                     CGFloat symbolSize,
+                                     NSColor *tintColor,
+                                     NSFont *font) {
+    if (symbolName.length > 0) {
+        btn.image = SFSymbolImage(symbolName, symbolSize, NSFontWeightSemibold);
+        btn.imagePosition = title.length > 0 ? NSImageLeading : NSImageOnly;
+        btn.imageHugsTitle = YES;
+    } else {
+        btn.image = nil;
+    }
+    if (@available(macOS 10.14, *)) {
+        btn.contentTintColor = tintColor;
+    }
+    NSFont *resolvedFont = font ?: btn.font ?: [NSFont systemFontOfSize:10.5 weight:NSFontWeightSemibold];
+    btn.font = resolvedFont;
+    NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:title ?: @""];
+    [attr addAttributes:@{
+        NSFontAttributeName: resolvedFont,
+        NSForegroundColorAttributeName: tintColor ?: [NSColor whiteColor]
+    } range:NSMakeRange(0, attr.length)];
+    btn.attributedTitle = attr;
 }
 
 static NSButton *MakePillButton(NSRect frame,
@@ -211,38 +278,12 @@ static NSButton *MakePillButton(NSRect frame,
     btn.font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightSemibold];
     btn.target = target;
     btn.action = action;
-    if (@available(macOS 10.14, *)) {
-        btn.contentTintColor = tintColor;
-    }
-    if (symbolName.length > 0) {
-        btn.image = SFSymbolImage(symbolName, symbolSize, NSFontWeightSemibold);
-        btn.imagePosition = title.length > 0 ? NSImageLeading : NSImageOnly;
-        btn.imageHugsTitle = YES;
-    }
-    NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:title ?: @""];
-    [attr addAttributes:@{
-        NSFontAttributeName: [NSFont systemFontOfSize:10.5 weight:NSFontWeightSemibold],
-        NSForegroundColorAttributeName: tintColor ?: [NSColor whiteColor]
-    } range:NSMakeRange(0, attr.length)];
-    btn.attributedTitle = attr;
+    SetPillButtonTitleStyled(btn, title, symbolName, symbolSize, tintColor, btn.font);
     return btn;
 }
 
 static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolName, CGFloat symbolSize, NSColor *tintColor) {
-    if (symbolName.length > 0) {
-        btn.image = SFSymbolImage(symbolName, symbolSize, NSFontWeightSemibold);
-        btn.imagePosition = title.length > 0 ? NSImageLeading : NSImageOnly;
-        btn.imageHugsTitle = YES;
-    }
-    if (@available(macOS 10.14, *)) {
-        btn.contentTintColor = tintColor;
-    }
-    NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:title ?: @""];
-    [attr addAttributes:@{
-        NSFontAttributeName: [NSFont systemFontOfSize:10.5 weight:NSFontWeightSemibold],
-        NSForegroundColorAttributeName: tintColor ?: [NSColor whiteColor]
-    } range:NSMakeRange(0, attr.length)];
-    btn.attributedTitle = attr;
+    SetPillButtonTitleStyled(btn, title, symbolName, symbolSize, tintColor, btn.font);
 }
 
 // MARK: - Non-Activating Key-Capable Panel
@@ -310,6 +351,7 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
 @property (nonatomic, strong) NSView *dropPocket;
 @property (nonatomic, strong) NSImageView *dropSymbolView;
 @property (nonatomic, strong) NSTextField *dropLabel;
+@property (nonatomic, strong) NSTextField *dropTargetLabel;
 @property (nonatomic, strong) NSButton *sendFileButton;
 @property (nonatomic, strong) NSButton *downloadsButton;
 @property (nonatomic, strong) NSButton *refreshButton;
@@ -347,12 +389,18 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
         _glassView.state = NSVisualEffectStateActive;
         _glassView.appearance = [NSAppearance appearanceNamed:NSAppearanceNameVibrantDark];
         _glassView.wantsLayer = YES;
-        _glassView.layer.cornerRadius = 16.0;
+        _glassView.layer.cornerRadius = 17.0;
         _glassView.layer.cornerCurve = kCACornerCurveContinuous;
         _glassView.layer.borderWidth = 0.5;
-        _glassView.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.16] CGColor];
+        _glassView.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.18] CGColor];
         _glassView.layer.masksToBounds = YES;
         [self addSubview:_glassView];
+
+        NSView *obsidianTint = [[NSView alloc] initWithFrame:_glassView.bounds];
+        obsidianTint.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        obsidianTint.wantsLayer = YES;
+        obsidianTint.layer.backgroundColor = [ColorObsidianTint() CGColor];
+        [_glassView addSubview:obsidianTint];
 
         [self registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
         [self buildUI];
@@ -374,9 +422,15 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
 
 - (void)startStatusDotPulse {
     [_statusDot.layer removeAnimationForKey:@"pulse"];
+    if (@available(macOS 10.12, *)) {
+        if ([[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion]) {
+            _statusDot.layer.opacity = 1.0f;
+            return;
+        }
+    }
     CABasicAnimation *pulse = [CABasicAnimation animationWithKeyPath:@"opacity"];
     pulse.fromValue = @(1.0);
-    pulse.toValue = @(0.38);
+    pulse.toValue = @(0.35);
     pulse.duration = 1.4;
     pulse.autoreverses = YES;
     pulse.repeatCount = HUGE_VALF;
@@ -389,107 +443,110 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
     NSString *pin = _currentPinCode ?: GetPairingCode();
     NSString *formattedPIN = FormatSixDigitPIN(pin);
 
-    // ── COLLAPSED PILL (240 x 32) ─────────────────────────────────
+    // ── COLLAPSED TELEMETRY PILL (268 x 34) ───────────────────────
     _collapsedContainer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, COLLAPSED_WIDTH, COLLAPSED_HEIGHT)];
     _collapsedContainer.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [_glassView addSubview:_collapsedContainer];
 
-    _statusDot = [[NSView alloc] initWithFrame:NSMakeRect(13, 12.5, 7, 7)];
+    _statusDot = [[NSView alloc] initWithFrame:NSMakeRect(14, 13.5, 7, 7)];
     _statusDot.wantsLayer = YES;
     _statusDot.layer.cornerRadius = 3.5;
-    _statusDot.layer.backgroundColor = [[NSColor colorWithRed:0.19 green:0.84 blue:0.42 alpha:1.0] CGColor];
+    _statusDot.layer.backgroundColor = [ColorMeshEmerald(1.0) CGColor];
     [_collapsedContainer addSubview:_statusDot];
 
     _collapsedTitle = [NSTextField labelWithString:@"Personal Mesh"];
     _collapsedTitle.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightSemibold];
     _collapsedTitle.textColor = [NSColor colorWithWhite:0.96 alpha:1.0];
-    _collapsedTitle.frame = NSMakeRect(26, 7.5, 134, 17);
+    _collapsedTitle.frame = NSMakeRect(28, 8.5, 156, 17);
     [_collapsedTitle.cell setLineBreakMode:NSLineBreakByTruncatingTail];
     [_collapsedContainer addSubview:_collapsedTitle];
 
     _collapsedPinLabel = [NSTextField labelWithString:formattedPIN];
-    _collapsedPinLabel.font = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightBold];
-    _collapsedPinLabel.textColor = [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:1.0];
+    _collapsedPinLabel.font = MonoUtilityFont(11.0, NSFontWeightBold);
+    _collapsedPinLabel.textColor = ColorSignalCyan(1.0);
     _collapsedPinLabel.alignment = NSTextAlignmentRight;
-    _collapsedPinLabel.frame = NSMakeRect(COLLAPSED_WIDTH - 74, 8, 62, 16);
+    _collapsedPinLabel.frame = NSMakeRect(190, 9, 64, 16);
     [_collapsedContainer addSubview:_collapsedPinLabel];
 
-    // ── EXPANDED BENTO GRID (460 x 310) ───────────────────────────
+    // ── EXPANDED INSTRUMENT CONSOLE (484 x 316) ───────────────────
     _expandedContainer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, EXPANDED_WIDTH, EXPANDED_HEIGHT)];
     _expandedContainer.alphaValue = 0.0;
     [_glassView addSubview:_expandedContainer];
 
-    // 1. Header Row (y = 266..298)
-    _headerIcon = MakeSymbolView(NSMakeRect(16, 272, 16, 16),
+    // 1. Telemetry Header Row (y = 276..300)
+    _headerIcon = MakeSymbolView(NSMakeRect(16, 280, 16, 16),
                                  @"lock.shield.fill",
                                  13.5,
                                  NSFontWeightSemibold,
-                                 [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:1.0]);
+                                 ColorSignalCyan(1.0));
     [_expandedContainer addSubview:_headerIcon];
 
     _headerTitle = [NSTextField labelWithString:@"Personal Mesh"];
-    _headerTitle.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
-    _headerTitle.textColor = [NSColor colorWithWhite:0.98 alpha:1.0];
-    _headerTitle.frame = NSMakeRect(37, 271, 102, 18);
+    _headerTitle.font = [NSFont systemFontOfSize:12.5 weight:NSFontWeightSemibold];
+    _headerTitle.textColor = [NSColor colorWithWhite:0.97 alpha:1.0];
+    _headerTitle.frame = NSMakeRect(37, 279, 96, 18);
     [_expandedContainer addSubview:_headerTitle];
 
-    _routePill = [[NSView alloc] initWithFrame:NSMakeRect(142, 271, 62, 18)];
+    _routePill = [[NSView alloc] initWithFrame:NSMakeRect(137, 279, 68, 18)];
     _routePill.wantsLayer = YES;
     _routePill.layer.cornerRadius = 9.0;
     _routePill.layer.cornerCurve = kCACornerCurveContinuous;
     _routePill.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.08] CGColor];
     _routePill.layer.borderWidth = 0.5;
-    _routePill.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.12] CGColor];
+    _routePill.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.14] CGColor];
     [_expandedContainer addSubview:_routePill];
 
     _routePillLabel = [NSTextField labelWithString:@"Standby"];
-    _routePillLabel.font = [NSFont systemFontOfSize:9.5 weight:NSFontWeightBold];
-    _routePillLabel.textColor = [NSColor colorWithWhite:0.78 alpha:1.0];
+    _routePillLabel.font = MonoUtilityFont(9.0, NSFontWeightBold);
+    _routePillLabel.textColor = [NSColor colorWithWhite:0.80 alpha:1.0];
     _routePillLabel.alignment = NSTextAlignmentCenter;
-    _routePillLabel.frame = NSMakeRect(4, 2.5, 54, 13);
+    _routePillLabel.frame = NSMakeRect(4, 2.5, 60, 13);
     [_routePill addSubview:_routePillLabel];
 
-    _ipBadgeButton = MakePillButton(NSMakeRect(228, 269, 128, 22),
+    _ipBadgeButton = MakePillButton(NSMakeRect(244, 277, 134, 22),
                                     ip,
                                     @"network",
                                     10.0,
                                     [NSColor colorWithWhite:1.0 alpha:0.07],
-                                    [NSColor colorWithWhite:1.0 alpha:0.12],
-                                    [NSColor colorWithWhite:0.85 alpha:1.0],
+                                    [NSColor colorWithWhite:1.0 alpha:0.13],
+                                    [NSColor colorWithWhite:0.88 alpha:1.0],
                                     self,
                                     @selector(copyIpClicked));
+    SetPillButtonTitleStyled(_ipBadgeButton, ip, @"network", 10.0, [NSColor colorWithWhite:0.88 alpha:1.0], MonoUtilityFont(10.0, NSFontWeightMedium));
+    _ipBadgeButton.toolTip = @"Click to copy local/Tailscale IP";
     [_expandedContainer addSubview:_ipBadgeButton];
 
-    _pinPillButton = MakePillButton(NSMakeRect(362, 269, 84, 22),
+    _pinPillButton = MakePillButton(NSMakeRect(384, 277, 84, 22),
                                     formattedPIN,
                                     @"doc.on.doc",
                                     9.5,
-                                    [NSColor colorWithRed:0.16 green:0.59 blue:1.0 alpha:0.16],
-                                    [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:0.38],
-                                    [NSColor colorWithRed:0.52 green:0.82 blue:1.0 alpha:1.0],
+                                    ColorSignalCyan(0.15),
+                                    ColorSignalCyan(0.38),
+                                    ColorSignalCyan(1.0),
                                     self,
                                     @selector(copyPinClicked));
-    _pinPillButton.font = [NSFont monospacedDigitSystemFontOfSize:10.5 weight:NSFontWeightBold];
+    SetPillButtonTitleStyled(_pinPillButton, formattedPIN, @"doc.on.doc", 9.5, ColorSignalCyan(1.0), MonoUtilityFont(10.5, NSFontWeightBold));
+    _pinPillButton.toolTip = @"Click to copy 6-digit pairing PIN";
     [_expandedContainer addSubview:_pinPillButton];
 
-    // 2. Left Bento Card: Mesh & Peers (x=14, y=92, w=211, h=166)
-    _peersCard = MakeBentoCard(NSMakeRect(14, 92, 211, 166), 12.0);
+    // 2. Left Bento Module: Mesh & Peers (x=14, y=94, w=222, h=172)
+    _peersCard = MakeBentoCard(NSMakeRect(14, 94, 222, 172), 13.0);
     [_expandedContainer addSubview:_peersCard];
 
-    NSImageView *peersIcon = MakeSymbolView(NSMakeRect(12, 138, 14, 14),
-                                            @"network",
+    NSImageView *peersIcon = MakeSymbolView(NSMakeRect(12, 144, 14, 14),
+                                            @"point.3.connected.trianglepath.dotted",
                                             11.5,
                                             NSFontWeightSemibold,
-                                            [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:1.0]);
+                                            ColorSignalCyan(1.0));
     [_peersCard addSubview:peersIcon];
 
     NSTextField *peersTitle = [NSTextField labelWithString:@"Mesh & Peers"];
     peersTitle.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightSemibold];
     peersTitle.textColor = [NSColor colorWithWhite:0.95 alpha:1.0];
-    peersTitle.frame = NSMakeRect(30, 137, 100, 16);
+    peersTitle.frame = NSMakeRect(31, 143, 95, 16);
     [_peersCard addSubview:peersTitle];
 
-    _peerCountPill = [[NSView alloc] initWithFrame:NSMakeRect(143, 136, 56, 18)];
+    _peerCountPill = [[NSView alloc] initWithFrame:NSMakeRect(148, 142, 62, 18)];
     _peerCountPill.wantsLayer = YES;
     _peerCountPill.layer.cornerRadius = 9.0;
     _peerCountPill.layer.cornerCurve = kCACornerCurveContinuous;
@@ -497,62 +554,62 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
     [_peersCard addSubview:_peerCountPill];
 
     _peerCountLabel = [NSTextField labelWithString:@"0 live"];
-    _peerCountLabel.font = [NSFont monospacedDigitSystemFontOfSize:9.5 weight:NSFontWeightSemibold];
-    _peerCountLabel.textColor = [NSColor colorWithWhite:0.78 alpha:1.0];
+    _peerCountLabel.font = MonoUtilityFont(9.5, NSFontWeightSemibold);
+    _peerCountLabel.textColor = [NSColor colorWithWhite:0.80 alpha:1.0];
     _peerCountLabel.alignment = NSTextAlignmentCenter;
-    _peerCountLabel.frame = NSMakeRect(4, 2.5, 48, 13);
+    _peerCountLabel.frame = NSMakeRect(4, 2.5, 54, 13);
     [_peerCountPill addSubview:_peerCountLabel];
 
-    // Peer status summary box inside Left Card
-    NSView *peerInfoBox = [[NSView alloc] initWithFrame:NSMakeRect(12, 74, 187, 52)];
+    // Peer telemetry summary box
+    NSView *peerInfoBox = [[NSView alloc] initWithFrame:NSMakeRect(12, 74, 198, 58)];
     peerInfoBox.wantsLayer = YES;
-    peerInfoBox.layer.cornerRadius = 8.0;
+    peerInfoBox.layer.cornerRadius = 9.0;
     peerInfoBox.layer.cornerCurve = kCACornerCurveContinuous;
-    peerInfoBox.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.24] CGColor];
+    peerInfoBox.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.28] CGColor];
     peerInfoBox.layer.borderWidth = 0.5;
-    peerInfoBox.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.07] CGColor];
+    peerInfoBox.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.08] CGColor];
     [_peersCard addSubview:peerInfoBox];
 
-    _peerLiveDot = [[NSView alloc] initWithFrame:NSMakeRect(10, 32, 6, 6)];
+    _peerLiveDot = [[NSView alloc] initWithFrame:NSMakeRect(10, 36.5, 7, 7)];
     _peerLiveDot.wantsLayer = YES;
-    _peerLiveDot.layer.cornerRadius = 3.0;
+    _peerLiveDot.layer.cornerRadius = 3.5;
     _peerLiveDot.layer.backgroundColor = [[NSColor colorWithWhite:0.5 alpha:1.0] CGColor];
     [peerInfoBox addSubview:_peerLiveDot];
 
     _peerPrimaryLabel = [NSTextField labelWithString:@"No paired peers"];
-    _peerPrimaryLabel.font = [NSFont systemFontOfSize:11 weight:NSFontWeightMedium];
-    _peerPrimaryLabel.textColor = [NSColor colorWithWhite:0.88 alpha:1.0];
-    _peerPrimaryLabel.frame = NSMakeRect(22, 27, 155, 16);
+    _peerPrimaryLabel.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium];
+    _peerPrimaryLabel.textColor = [NSColor colorWithWhite:0.92 alpha:1.0];
+    _peerPrimaryLabel.frame = NSMakeRect(23, 32, 165, 16);
     [_peerPrimaryLabel.cell setLineBreakMode:NSLineBreakByTruncatingTail];
     [peerInfoBox addSubview:_peerPrimaryLabel];
 
-    _peerSecondaryLabel = [NSTextField labelWithString:@"Checking daemon state..."];
-    _peerSecondaryLabel.font = [NSFont systemFontOfSize:9.5 weight:NSFontWeightRegular];
-    _peerSecondaryLabel.textColor = [NSColor colorWithWhite:0.56 alpha:1.0];
-    _peerSecondaryLabel.frame = NSMakeRect(10, 9, 167, 14);
+    _peerSecondaryLabel = [NSTextField labelWithString:@"Checking daemon state…"];
+    _peerSecondaryLabel.font = MonoUtilityFont(9.5, NSFontWeightRegular);
+    _peerSecondaryLabel.textColor = [NSColor colorWithWhite:0.58 alpha:1.0];
+    _peerSecondaryLabel.frame = NSMakeRect(10, 11, 178, 14);
     [_peerSecondaryLabel.cell setLineBreakMode:NSLineBreakByTruncatingTail];
     [peerInfoBox addSubview:_peerSecondaryLabel];
 
     _pairStatusLabel = [NSTextField labelWithString:@""];
     _pairStatusLabel.font = [NSFont systemFontOfSize:9.5 weight:NSFontWeightMedium];
     _pairStatusLabel.textColor = [NSColor colorWithWhite:0.65 alpha:1.0];
-    _pairStatusLabel.frame = NSMakeRect(12, 48, 187, 14);
+    _pairStatusLabel.frame = NSMakeRect(12, 49, 198, 15);
     [_pairStatusLabel.cell setLineBreakMode:NSLineBreakByTruncatingTail];
     [_peersCard addSubview:_pairStatusLabel];
 
-    // Borderless dark pill input + compact Pair button
-    NSView *inputPill = [[NSView alloc] initWithFrame:NSMakeRect(12, 12, 129, 28)];
+    // Borderless dark pill input + Pair button
+    NSView *inputPill = [[NSView alloc] initWithFrame:NSMakeRect(12, 12, 134, 28)];
     inputPill.wantsLayer = YES;
     inputPill.layer.cornerRadius = 8.0;
     inputPill.layer.cornerCurve = kCACornerCurveContinuous;
-    inputPill.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.38] CGColor];
+    inputPill.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.42] CGColor];
     inputPill.layer.borderWidth = 0.5;
-    inputPill.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.12] CGColor];
+    inputPill.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.14] CGColor];
     [_peersCard addSubview:inputPill];
 
-    _pairInput = [[NSTextField alloc] initWithFrame:NSMakeRect(8, 5, 113, 18)];
-    _pairInput.placeholderString = @"Pair IP or Tailnet host...";
-    _pairInput.font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightRegular];
+    _pairInput = [[NSTextField alloc] initWithFrame:NSMakeRect(8, 5, 118, 18)];
+    _pairInput.placeholderString = @"IP or Tailnet host…";
+    _pairInput.font = MonoUtilityFont(10.5, NSFontWeightRegular);
     _pairInput.textColor = [NSColor whiteColor];
     _pairInput.bordered = NO;
     _pairInput.drawsBackground = NO;
@@ -562,114 +619,131 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
     _pairInput.action = @selector(pairClicked);
     [inputPill addSubview:_pairInput];
 
-    _pairButton = MakePillButton(NSMakeRect(146, 12, 53, 28),
+    _pairButton = MakePillButton(NSMakeRect(152, 12, 58, 28),
                                  @"Pair",
                                  @"plus.circle.fill",
                                  10.0,
-                                 [NSColor colorWithRed:0.16 green:0.59 blue:1.0 alpha:0.24],
-                                 [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:0.45],
+                                 ColorSignalCyan(0.22),
+                                 ColorSignalCyan(0.45),
                                  [NSColor whiteColor],
                                  self,
                                  @selector(pairClicked));
     _pairButton.layer.cornerRadius = 8.0;
     [_peersCard addSubview:_pairButton];
 
-    // 3. Right Bento Card: ~/Mesh Drop Pocket (x=235, y=92, w=211, h=166)
-    _meshCard = MakeBentoCard(NSMakeRect(235, 92, 211, 166), 12.0);
+    // 3. Right Bento Module: ~/Mesh Stream Drop (x=248, y=94, w=222, h=172)
+    _meshCard = MakeBentoCard(NSMakeRect(248, 94, 222, 172), 13.0);
     [_expandedContainer addSubview:_meshCard];
 
-    NSImageView *meshIcon = MakeSymbolView(NSMakeRect(12, 138, 14, 14),
+    NSImageView *meshIcon = MakeSymbolView(NSMakeRect(12, 144, 14, 14),
                                            @"folder.badge.gearshape",
                                            11.5,
                                            NSFontWeightSemibold,
-                                           [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:1.0]);
+                                           ColorSignalCyan(1.0));
     [_meshCard addSubview:meshIcon];
 
     NSTextField *meshTitle = [NSTextField labelWithString:@"~/Mesh"];
     meshTitle.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightSemibold];
     meshTitle.textColor = [NSColor colorWithWhite:0.95 alpha:1.0];
-    meshTitle.frame = NSMakeRect(30, 137, 74, 16);
+    meshTitle.frame = NSMakeRect(31, 143, 74, 16);
     [_meshCard addSubview:meshTitle];
 
-    _meshCountButton = MakePillButton(NSMakeRect(131, 136, 68, 18),
+    _meshCountButton = MakePillButton(NSMakeRect(140, 142, 70, 18),
                                       @"0 files",
                                       nil,
                                       0,
                                       [NSColor colorWithWhite:1.0 alpha:0.08],
-                                      [NSColor colorWithWhite:1.0 alpha:0.10],
-                                      [NSColor colorWithRed:0.45 green:0.78 blue:1.0 alpha:1.0],
+                                      [NSColor colorWithWhite:1.0 alpha:0.12],
+                                      ColorSignalCyan(1.0),
                                       self,
                                       @selector(openMeshClicked));
+    SetPillButtonTitleStyled(_meshCountButton, @"0 files", nil, 0, ColorSignalCyan(1.0), MonoUtilityFont(9.5, NSFontWeightSemibold));
+    _meshCountButton.toolTip = @"Open ~/Mesh";
     [_meshCard addSubview:_meshCountButton];
 
-    _dropPocket = [[NSView alloc] initWithFrame:NSMakeRect(12, 48, 187, 78)];
+    _dropPocket = [[NSView alloc] initWithFrame:NSMakeRect(12, 48, 198, 84)];
     _dropPocket.wantsLayer = YES;
     _dropPocket.layer.cornerRadius = 10.0;
     _dropPocket.layer.cornerCurve = kCACornerCurveContinuous;
-    _dropPocket.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.28] CGColor];
+    _dropPocket.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.32] CGColor];
     _dropPocket.layer.borderWidth = 1.0;
     _dropPocket.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.12] CGColor];
     [_meshCard addSubview:_dropPocket];
 
-    _dropSymbolView = MakeSymbolView(NSMakeRect(81, 36, 24, 24),
+    // Precision instrument corner reticles inside the drop pocket
+    NSRect reticleBounds = NSMakeRect(7, 7, 184, 70);
+    AddReticleCorner(_dropPocket, reticleBounds, YES, YES);
+    AddReticleCorner(_dropPocket, reticleBounds, NO, YES);
+    AddReticleCorner(_dropPocket, reticleBounds, YES, NO);
+    AddReticleCorner(_dropPocket, reticleBounds, NO, NO);
+
+    _dropSymbolView = MakeSymbolView(NSMakeRect(87, 46, 24, 24),
                                      @"tray.and.arrow.down.fill",
                                      18.0,
                                      NSFontWeightMedium,
-                                     [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:0.9]);
+                                     ColorSignalCyan(0.92));
     [_dropPocket addSubview:_dropSymbolView];
 
-    _dropLabel = [NSTextField labelWithString:@"Drop file to stream to peer"];
+    _dropLabel = [NSTextField labelWithString:@"Drop file to stream"];
     _dropLabel.font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightMedium];
-    _dropLabel.textColor = [NSColor colorWithWhite:0.76 alpha:1.0];
+    _dropLabel.textColor = [NSColor colorWithWhite:0.84 alpha:1.0];
     _dropLabel.alignment = NSTextAlignmentCenter;
-    _dropLabel.frame = NSMakeRect(8, 12, 171, 16);
+    _dropLabel.frame = NSMakeRect(10, 24, 178, 15);
     [_dropLabel.cell setLineBreakMode:NSLineBreakByTruncatingTail];
     [_dropPocket addSubview:_dropLabel];
 
-    _sendFileButton = MakePillButton(NSMakeRect(12, 12, 119, 28),
+    _dropTargetLabel = [NSTextField labelWithString:@"No peer paired"];
+    _dropTargetLabel.font = MonoUtilityFont(9.0, NSFontWeightMedium);
+    _dropTargetLabel.textColor = [NSColor colorWithWhite:0.54 alpha:1.0];
+    _dropTargetLabel.alignment = NSTextAlignmentCenter;
+    _dropTargetLabel.frame = NSMakeRect(10, 8, 178, 13);
+    [_dropTargetLabel.cell setLineBreakMode:NSLineBreakByTruncatingMiddle];
+    [_dropPocket addSubview:_dropTargetLabel];
+
+    _sendFileButton = MakePillButton(NSMakeRect(12, 12, 130, 28),
                                      @"Send File…",
                                      @"arrow.up.doc.fill",
                                      10.5,
                                      [NSColor colorWithWhite:1.0 alpha:0.10],
-                                     [NSColor colorWithWhite:1.0 alpha:0.14],
+                                     [NSColor colorWithWhite:1.0 alpha:0.15],
                                      [NSColor whiteColor],
                                      self,
                                      @selector(browseFileClicked));
     _sendFileButton.layer.cornerRadius = 8.0;
     [_meshCard addSubview:_sendFileButton];
 
-    _downloadsButton = MakePillButton(NSMakeRect(137, 12, 28, 28),
+    _downloadsButton = MakePillButton(NSMakeRect(148, 12, 28, 28),
                                       @"",
                                       @"folder.fill",
                                       11.0,
                                       [NSColor colorWithWhite:1.0 alpha:0.07],
-                                      [NSColor colorWithWhite:1.0 alpha:0.10],
-                                      [NSColor colorWithWhite:0.82 alpha:1.0],
+                                      [NSColor colorWithWhite:1.0 alpha:0.11],
+                                      [NSColor colorWithWhite:0.84 alpha:1.0],
                                       self,
                                       @selector(openDownloadsClicked));
     _downloadsButton.layer.cornerRadius = 8.0;
     _downloadsButton.toolTip = @"Open ~/Downloads/Connect";
     [_meshCard addSubview:_downloadsButton];
 
-    _refreshButton = MakePillButton(NSMakeRect(171, 12, 28, 28),
+    _refreshButton = MakePillButton(NSMakeRect(182, 12, 28, 28),
                                     @"",
                                     @"arrow.clockwise",
                                     11.0,
                                     [NSColor colorWithWhite:1.0 alpha:0.07],
-                                    [NSColor colorWithWhite:1.0 alpha:0.10],
-                                    [NSColor colorWithWhite:0.82 alpha:1.0],
+                                    [NSColor colorWithWhite:1.0 alpha:0.11],
+                                    [NSColor colorWithWhite:0.84 alpha:1.0],
                                     self,
                                     @selector(refreshNodeClicked));
     _refreshButton.layer.cornerRadius = 8.0;
     _refreshButton.toolTip = @"Refresh node state";
     [_meshCard addSubview:_refreshButton];
 
-    // 4. Bottom Bar: Clipboard & Handoff (x=14, y=14, w=432, h=68)
-    _bottomCard = MakeBentoCard(NSMakeRect(14, 14, 432, 68), 12.0);
+    // 4. Bottom Continuity Strip: Clipboard & Handoff (x=14, y=14, w=456, h=70)
+    _bottomCard = MakeBentoCard(NSMakeRect(14, 14, 456, 70), 13.0);
     [_expandedContainer addSubview:_bottomCard];
 
     // Top row: Clipboard preview + Copy + Sync toggle
-    _clipIconView = MakeSymbolView(NSMakeRect(12, 41, 14, 14),
+    _clipIconView = MakeSymbolView(NSMakeRect(12, 43, 14, 14),
                                    @"doc.on.clipboard",
                                    11.0,
                                    NSFontWeightMedium,
@@ -679,36 +753,36 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
     _clipboardPreview = [NSTextField labelWithString:@"Clipboard ready to sync"];
     _clipboardPreview.font = [NSFont systemFontOfSize:11 weight:NSFontWeightRegular];
     _clipboardPreview.textColor = [NSColor colorWithWhite:0.88 alpha:1.0];
-    _clipboardPreview.frame = NSMakeRect(32, 40, 260, 16);
+    _clipboardPreview.frame = NSMakeRect(32, 42, 274, 16);
     [_clipboardPreview.cell setLineBreakMode:NSLineBreakByTruncatingTail];
     [_bottomCard addSubview:_clipboardPreview];
 
-    _clipCopyButton = MakePillButton(NSMakeRect(298, 37, 56, 22),
+    _clipCopyButton = MakePillButton(NSMakeRect(312, 39, 58, 22),
                                      @"Copy",
                                      nil,
                                      0,
                                      [NSColor colorWithWhite:1.0 alpha:0.08],
-                                     [NSColor colorWithWhite:1.0 alpha:0.12],
+                                     [NSColor colorWithWhite:1.0 alpha:0.13],
                                      [NSColor colorWithWhite:0.90 alpha:1.0],
                                      self,
                                      @selector(copyClipClicked));
     [_bottomCard addSubview:_clipCopyButton];
 
-    _toggleSyncButton = MakePillButton(NSMakeRect(360, 37, 60, 22),
+    _toggleSyncButton = MakePillButton(NSMakeRect(376, 39, 68, 22),
                                        @"Sync",
                                        @"pause.fill",
                                        8.5,
-                                       [NSColor colorWithRed:0.19 green:0.84 blue:0.42 alpha:0.16],
-                                       [NSColor colorWithRed:0.19 green:0.84 blue:0.42 alpha:0.35],
-                                       [NSColor colorWithRed:0.35 green:0.90 blue:0.55 alpha:1.0],
+                                       ColorMeshEmerald(0.16),
+                                       ColorMeshEmerald(0.36),
+                                       ColorMeshEmerald(1.0),
                                        self,
                                        @selector(toggleSyncClicked));
     [_bottomCard addSubview:_toggleSyncButton];
 
-    // Subtle divider
-    NSView *divider = [[NSView alloc] initWithFrame:NSMakeRect(12, 32, 408, 0.5)];
+    // Hairline instrument divider
+    NSView *divider = [[NSView alloc] initWithFrame:NSMakeRect(12, 34, 432, 0.5)];
     divider.wantsLayer = YES;
-    divider.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.08] CGColor];
+    divider.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.09] CGColor];
     [_bottomCard addSubview:divider];
 
     // Bottom row: Handoff context + Resume pill button
@@ -716,23 +790,23 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
                                       @"bolt.fill",
                                       11.0,
                                       NSFontWeightSemibold,
-                                      [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:0.85]);
+                                      ColorSignalCyan(0.85));
     [_bottomCard addSubview:_handoffIconView];
 
     _handoffLabel = [NSTextField labelWithString:@"Handoff: Waiting for remote URL…"];
     _handoffLabel.font = [NSFont systemFontOfSize:10.5 weight:NSFontWeightMedium];
-    _handoffLabel.textColor = [NSColor colorWithWhite:0.65 alpha:1.0];
-    _handoffLabel.frame = NSMakeRect(32, 9, 296, 16);
+    _handoffLabel.textColor = [NSColor colorWithWhite:0.62 alpha:1.0];
+    _handoffLabel.frame = NSMakeRect(32, 9, 412, 16);
     [_handoffLabel.cell setLineBreakMode:NSLineBreakByTruncatingTail];
     [_bottomCard addSubview:_handoffLabel];
 
-    _resumeHandoffButton = MakePillButton(NSMakeRect(336, 6, 84, 22),
+    _resumeHandoffButton = MakePillButton(NSMakeRect(354, 6, 90, 22),
                                           @"Resume",
                                           @"safari",
                                           10.5,
-                                          [NSColor colorWithRed:0.16 green:0.59 blue:1.0 alpha:0.24],
-                                          [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:0.45],
-                                          [NSColor colorWithRed:0.55 green:0.84 blue:1.0 alpha:1.0],
+                                          ColorSignalCyan(0.22),
+                                          ColorSignalCyan(0.45),
+                                          ColorSignalCyan(1.0),
                                           self,
                                           @selector(resumeHandoffClicked));
     _resumeHandoffButton.hidden = YES;
@@ -881,20 +955,14 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
         NSString *routeText = primaryPeerRoute.length > 0 ? primaryPeerRoute : @"LAN";
         BOOL isTS = [routeText isEqualToString:@"Tailscale"];
         self.routePillLabel.stringValue = routeText;
-        self.routePillLabel.textColor = isTS
-            ? [NSColor colorWithRed:0.48 green:0.78 blue:1.0 alpha:1.0]
-            : [NSColor colorWithRed:0.35 green:0.90 blue:0.55 alpha:1.0];
-        self.routePill.layer.backgroundColor = isTS
-            ? [[NSColor colorWithRed:0.16 green:0.59 blue:1.0 alpha:0.16] CGColor]
-            : [[NSColor colorWithRed:0.19 green:0.84 blue:0.42 alpha:0.16] CGColor];
-        self.routePill.layer.borderColor = isTS
-            ? [[NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:0.35] CGColor]
-            : [[NSColor colorWithRed:0.19 green:0.84 blue:0.42 alpha:0.35] CGColor];
+        self.routePillLabel.textColor = isTS ? ColorSignalCyan(1.0) : ColorMeshEmerald(1.0);
+        self.routePill.layer.backgroundColor = isTS ? [ColorSignalCyan(0.16) CGColor] : [ColorMeshEmerald(0.16) CGColor];
+        self.routePill.layer.borderColor = isTS ? [ColorSignalCyan(0.38) CGColor] : [ColorMeshEmerald(0.38) CGColor];
     } else if (daemonActive) {
         self.routePillLabel.stringValue = @"Standby";
-        self.routePillLabel.textColor = [NSColor colorWithRed:0.98 green:0.80 blue:0.28 alpha:1.0];
-        self.routePill.layer.backgroundColor = [[NSColor colorWithRed:0.98 green:0.80 blue:0.28 alpha:0.14] CGColor];
-        self.routePill.layer.borderColor = [[NSColor colorWithRed:0.98 green:0.80 blue:0.28 alpha:0.32] CGColor];
+        self.routePillLabel.textColor = ColorAmberStandby(1.0);
+        self.routePill.layer.backgroundColor = [ColorAmberStandby(0.14) CGColor];
+        self.routePill.layer.borderColor = [ColorAmberStandby(0.34) CGColor];
     } else {
         self.routePillLabel.stringValue = @"Offline";
         self.routePillLabel.textColor = [NSColor colorWithWhite:0.65 alpha:1.0];
@@ -902,12 +970,12 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
         self.routePill.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.12] CGColor];
     }
 
-    SetPillButtonTitle(self.ipBadgeButton, localIP, @"network", 10.0, [NSColor colorWithWhite:0.86 alpha:1.0]);
+    SetPillButtonTitle(self.ipBadgeButton, localIP, @"network", 10.0, [NSColor colorWithWhite:0.88 alpha:1.0]);
     SetPillButtonTitle(self.pinPillButton,
                        FormatSixDigitPIN(pinCode),
                        @"doc.on.doc",
                        9.5,
-                       [NSColor colorWithRed:0.52 green:0.82 blue:1.0 alpha:1.0]);
+                       ColorSignalCyan(1.0));
 
     // Left Card: Mesh & Peers
     self.peerCountLabel.stringValue = [NSString stringWithFormat:@"%lu live", (unsigned long)connectedPeers.count];
@@ -917,26 +985,32 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
         self.peerPrimaryLabel.stringValue = (connectedPeers.count == 1)
             ? peerDesc
             : [NSString stringWithFormat:@"%@ (+%lu)", peerDesc, (unsigned long)(connectedPeers.count - 1)];
-        self.peerSecondaryLabel.stringValue = [NSString stringWithFormat:@"%@ route • %lu paired", routeBadge, (unsigned long)pairedCount];
+        self.peerSecondaryLabel.stringValue = [NSString stringWithFormat:@"%@ · %lu paired", routeBadge, (unsigned long)pairedCount];
         BOOL isTS = [routeBadge isEqualToString:@"Tailscale"];
-        self.peerLiveDot.layer.backgroundColor = isTS
-            ? [[NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:1.0] CGColor]
-            : [[NSColor colorWithRed:0.19 green:0.84 blue:0.42 alpha:1.0] CGColor];
+        self.peerLiveDot.layer.backgroundColor = isTS ? [ColorSignalCyan(1.0) CGColor] : [ColorMeshEmerald(1.0) CGColor];
     } else if (pairedCount > 0) {
         self.peerPrimaryLabel.stringValue = [NSString stringWithFormat:@"%lu paired (idle)", (unsigned long)pairedCount];
-        self.peerSecondaryLabel.stringValue = daemonActive ? @"Daemon listening on :53717" : @"Daemon offline";
-        self.peerLiveDot.layer.backgroundColor = [[NSColor systemYellowColor] CGColor];
+        self.peerSecondaryLabel.stringValue = daemonActive ? @"Listening :53717" : @"Daemon offline";
+        self.peerLiveDot.layer.backgroundColor = [ColorAmberStandby(1.0) CGColor];
     } else {
         self.peerPrimaryLabel.stringValue = @"No paired peers";
-        self.peerSecondaryLabel.stringValue = daemonActive ? @"Ready on port 53717" : @"Daemon offline";
+        self.peerSecondaryLabel.stringValue = daemonActive ? @"Ready on :53717" : @"Daemon offline";
         self.peerLiveDot.layer.backgroundColor = [[NSColor colorWithWhite:0.48 alpha:1.0] CGColor];
     }
 
-    // Right Card: ~/Mesh file count
+    // Right Card: ~/Mesh file count + active stream target
     NSString *countStr = (meshCount == 1)
         ? @"1 file"
         : [NSString stringWithFormat:@"%lu files", (unsigned long)meshCount];
-    SetPillButtonTitle(self.meshCountButton, countStr, nil, 0, [NSColor colorWithRed:0.45 green:0.78 blue:1.0 alpha:1.0]);
+    SetPillButtonTitle(self.meshCountButton, countStr, nil, 0, ColorSignalCyan(1.0));
+
+    if (resolvedTarget.length > 0) {
+        self.dropTargetLabel.stringValue = [NSString stringWithFormat:@"→ %@", resolvedTarget];
+        self.dropTargetLabel.textColor = (connectedPeers.count > 0) ? ColorMeshEmerald(0.95) : ColorSignalCyan(0.88);
+    } else {
+        self.dropTargetLabel.stringValue = @"No peer paired";
+        self.dropTargetLabel.textColor = [NSColor colorWithWhite:0.54 alpha:1.0];
+    }
 
     // Bottom Bar: Handoff
     if (handoffURL.length > 0) {
@@ -944,16 +1018,16 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
         NSString *titlePart = handoffTitle.length > 0 ? handoffTitle : handoffURL;
         self.handoffLabel.stringValue = [NSString stringWithFormat:@"%@: %@", appPart, titlePart];
         self.handoffLabel.textColor = [NSColor colorWithWhite:0.95 alpha:1.0];
-        self.handoffLabel.frame = NSMakeRect(32, 9, 296, 16);
+        self.handoffLabel.frame = NSMakeRect(32, 9, 316, 16);
         self.resumeHandoffButton.hidden = NO;
         self.resumeHandoffButton.enabled = YES;
         if (@available(macOS 10.14, *)) {
-            self.handoffIconView.contentTintColor = [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:1.0];
+            self.handoffIconView.contentTintColor = ColorSignalCyan(1.0);
         }
     } else {
         self.handoffLabel.stringValue = @"Handoff: Waiting for remote URL…";
         self.handoffLabel.textColor = [NSColor colorWithWhite:0.58 alpha:1.0];
-        self.handoffLabel.frame = NSMakeRect(32, 9, 386, 16);
+        self.handoffLabel.frame = NSMakeRect(32, 9, 412, 16);
         self.resumeHandoffButton.hidden = YES;
         self.resumeHandoffButton.enabled = NO;
         if (@available(macOS 10.14, *)) {
@@ -963,13 +1037,14 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
 
     // Collapsed Pill
     if (hasUnresumedHandoff) {
-        self.statusDot.layer.backgroundColor = [[NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:1.0] CGColor];
+        self.statusDot.layer.backgroundColor = [ColorSignalCyan(1.0) CGColor];
         self.collapsedTitle.stringValue = @"Handoff Ready";
     } else {
         if (daemonActive && connectedPeers.count > 0) {
-            self.statusDot.layer.backgroundColor = [[NSColor colorWithRed:0.19 green:0.84 blue:0.42 alpha:1.0] CGColor];
+            BOOL isTS = [primaryPeerRoute isEqualToString:@"Tailscale"];
+            self.statusDot.layer.backgroundColor = isTS ? [ColorSignalCyan(1.0) CGColor] : [ColorMeshEmerald(1.0) CGColor];
         } else if (daemonActive) {
-            self.statusDot.layer.backgroundColor = [[NSColor systemYellowColor] CGColor];
+            self.statusDot.layer.backgroundColor = [ColorAmberStandby(1.0) CGColor];
         } else {
             self.statusDot.layer.backgroundColor = [[NSColor systemOrangeColor] CGColor];
         }
@@ -1187,9 +1262,13 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
     CGFloat x = screen.frame.origin.x + (screen.frame.size.width - width) / 2.0;
     CGFloat y = screen.frame.origin.y + screen.frame.size.height - topSafe - height - 4.0;
     NSRect targetFrame = NSMakeRect(x, y, width, height);
-    CGFloat targetRadius = expanded ? 22.0 : 16.0;
+    CGFloat targetRadius = expanded ? 22.0 : 17.0;
+    BOOL reduceMotion = NO;
+    if (@available(macOS 10.12, *)) {
+        reduceMotion = [[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion];
+    }
 
-    if (animate) {
+    if (animate && !reduceMotion) {
         // Spring-driven corner radius & subtle scale morph on glass layer
         CASpringAnimation *radiusSpring = [CASpringAnimation animationWithKeyPath:@"cornerRadius"];
         radiusSpring.fromValue = @(self.glassView.layer.cornerRadius);
@@ -1250,25 +1329,25 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
 
 - (void)setDropPocketHighlighted:(BOOL)highlighted {
     if (highlighted) {
-        _dropPocket.layer.borderColor = [[NSColor colorWithRed:0.20 green:0.72 blue:1.0 alpha:0.95] CGColor];
+        _dropPocket.layer.borderColor = [ColorSignalCyan(0.95) CGColor];
         _dropPocket.layer.borderWidth = 1.5;
-        _dropPocket.layer.backgroundColor = [[NSColor colorWithRed:0.16 green:0.59 blue:1.0 alpha:0.16] CGColor];
-        _dropPocket.layer.shadowColor = [[NSColor colorWithRed:0.20 green:0.72 blue:1.0 alpha:1.0] CGColor];
+        _dropPocket.layer.backgroundColor = [ColorSignalCyan(0.16) CGColor];
+        _dropPocket.layer.shadowColor = [ColorSignalCyan(1.0) CGColor];
         _dropPocket.layer.shadowOpacity = 0.55f;
         _dropPocket.layer.shadowRadius = 8.0;
         _dropPocket.layer.shadowOffset = CGSizeZero;
-        _dropLabel.textColor = [NSColor colorWithRed:0.55 green:0.86 blue:1.0 alpha:1.0];
+        _dropLabel.textColor = ColorSignalCyan(1.0);
         if (@available(macOS 10.14, *)) {
-            _dropSymbolView.contentTintColor = [NSColor colorWithRed:0.45 green:0.82 blue:1.0 alpha:1.0];
+            _dropSymbolView.contentTintColor = ColorSignalCyan(1.0);
         }
     } else {
         _dropPocket.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.12] CGColor];
         _dropPocket.layer.borderWidth = 1.0;
-        _dropPocket.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.28] CGColor];
+        _dropPocket.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.32] CGColor];
         _dropPocket.layer.shadowOpacity = 0.0f;
-        _dropLabel.textColor = [NSColor colorWithWhite:0.76 alpha:1.0];
+        _dropLabel.textColor = [NSColor colorWithWhite:0.84 alpha:1.0];
         if (@available(macOS 10.14, *)) {
-            _dropSymbolView.contentTintColor = [NSColor colorWithRed:0.35 green:0.72 blue:1.0 alpha:0.9];
+            _dropSymbolView.contentTintColor = ColorSignalCyan(0.92);
         }
     }
 }
@@ -1286,7 +1365,7 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
     (void)sender;
     _isDragging = NO;
     [self setDropPocketHighlighted:NO];
-    _dropLabel.stringValue = @"Drop file to stream to peer";
+    _dropLabel.stringValue = @"Drop file to stream";
     [self performSelector:@selector(collapseDelayed) withObject:nil afterDelay:0.3];
 }
 
@@ -1340,8 +1419,8 @@ static void SetPillButtonTitle(NSButton *btn, NSString *title, NSString *symbolN
                     self.dropLabel.stringValue = @"Send failed (peer unreachable)";
                 }
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                    self.dropLabel.textColor = [NSColor colorWithWhite:0.76 alpha:1.0];
-                    self.dropLabel.stringValue = @"Drop file to stream to peer";
+                    self.dropLabel.textColor = [NSColor colorWithWhite:0.84 alpha:1.0];
+                    self.dropLabel.stringValue = @"Drop file to stream";
                     [self setExpanded:NO animate:YES];
                 });
             });
